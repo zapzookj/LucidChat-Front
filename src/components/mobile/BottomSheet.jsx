@@ -19,6 +19,7 @@ import useOverlayFocus from "./useOverlayFocus";
  * Props:
  *   open, onClose      : 표시 제어
  *   title?             : 헤더 타이틀(있으면 헤더+닫기 버튼 렌더)
+ *   ariaLabel?         : 헤더 없이 자체 헤더를 그리는 소비처용 다이얼로그 이름(기본 title || "상세 보기")
  *   zIndex?            : 스택 위치(기본 50 — 초고 z 오버레이 아래)
  *   maxHeight?         : 시트 최대 높이(기본 "85vh")
  *   showHandle?        : 상단 드래그 핸들(기본 true)
@@ -29,6 +30,7 @@ export default function BottomSheet({
   open,
   onClose,
   title,
+  ariaLabel,
   children,
   zIndex = 50,
   maxHeight = "85vh",
@@ -74,7 +76,7 @@ export default function BottomSheet({
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label={title || "상세 보기"}
+            aria-label={ariaLabel || title || "상세 보기"}
             className={`aurora-sheet relative z-10 w-full max-w-lg border border-b-0 flex flex-col ${className}`}
             style={{
               maxHeight,

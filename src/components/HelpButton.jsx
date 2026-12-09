@@ -12,9 +12,12 @@ import SupportPanel from "./SupportPanel";
  *
  * @param {string} [className] 페이지별 버튼 스타일(미지정 시 로비 상단바 기본 스타일).
  * @param {number} [iconSize]
+ * @param {() => void} [onAskHelper]   [docs/69] 로비 전용 — SupportPanel QnA 탭의 "노아에게 물어보기"
+ * @param {(open:boolean) => void} [onOpenChange] [docs/69] 로비 전용 — 열림 동안 도우미 도크를 숨기려고
  */
-export default function HelpButton({ className = "", iconSize = 14 }) {
-  const [open, setOpen] = useState(false);
+export default function HelpButton({ className = "", iconSize = 14, onAskHelper = null, onOpenChange = null }) {
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next) => { setOpenState(next); onOpenChange?.(next); };
   const [unread, setUnread] = useState(0);
 
   const poll = useCallback(async () => {
@@ -54,6 +57,7 @@ export default function HelpButton({ className = "", iconSize = 14 }) {
         onClose={() => { setOpen(false); poll(); }}
         onSeen={poll}
         initialTab={unread > 0 ? "notify" : "qna"}
+        onAskHelper={onAskHelper}
       />
     </>
   );

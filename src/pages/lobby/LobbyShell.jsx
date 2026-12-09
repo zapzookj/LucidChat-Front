@@ -16,6 +16,13 @@ import { assetUrl } from "../../utils/assetUrl";
 import { getPrefGender, hasAnsweredPref, setPrefGender } from "../../utils/preference";
 import AuroraBackdrop from "../../components/lobby/AuroraBackdrop";
 import useOverlayFocus from "../../components/mobile/useOverlayFocus";
+import CharacterProfileView from "../../components/CharacterProfileView";
+import SupportPanel from "../../components/SupportPanel";
+import HelperRoot from "../../components/helper/HelperRoot";
+import { HANDOFF_SUBJECT, HELPER_ENABLED } from "../../components/helper/helperConfig";
+import { trackHelperEvent } from "../../api/HelperApi";
+import { sfx } from "../../utils/sfx";
+import { josaWaGwa } from "../../utils/josa";
 
 /**
  * [블록 A R2] 로비 셸 — 재설계 정본(aichat docs/15_assets/lobby_redesign_mockup.html) 구현.
@@ -70,6 +77,15 @@ export default function LobbyShell() {
   const [gate, setGate] = useState(null); // GuestLoginGate — { action, title, message } | null
   const [bgmOn, setBgmOn] = useState(() => localStorage.getItem(BGM_OPT_KEY) === "on");
   const bgmRef = useRef(null);
+  // [docs/69] 프로필 오버레이(HomeTab에서 끌어올림) — 도우미 OPEN_PROFILE·도크 숨김 판정 공용
+  const [profile, setProfile] = useState(null); // { characterId, name } | null
+  const startingRef = useRef(false);
+  // [docs/69] 로비 도우미 — 패널 열림·회원 세션 가용·도우미발 문의 패널·헤더 도움말 패널 열림
+  const [helperOpen, setHelperOpen] = useState(false);
+  const [helperAvailable, setHelperAvailable] = useState(false);
+  const [helperSupport, setHelperSupport] = useState(null); // { tab, draft } | null
+  const [helpPanelOpen, setHelpPanelOpen] = useState(false);
+  const mainRef = useRef(null);
 
   const activeTab = useMemo(() => {
     const found = [...TABS].sort((a, b) => b.path.length - a.path.length)
@@ -152,6 +168,50 @@ export default function LobbyShell() {
     }
   }, [guest, location.pathname, storeCharacters.length]);
 
+  // ── 프로필 오버레이 / 대화 시작 (HomeTab에서 끌어올림 — 동작 동일) ──
+  const openProfile = useCallback((characterId, opts) => {
+    setProfile(characterId ? { characterId, name: opts?.name ?? null } : null);
+  }, []);
+
+  /** 결정적 순간: 대화 시작(SANDBOX 직행). 게스트는 startChat 복원 게이트. HomeTab·도우미 카드 공용. */
+  const startSandboxChat = useCallback(async (characterId, name) => {
+    setProfile(null);
+    if (guest) {
+      const j = name ? josaWaGwa(name) : null;
+      requireLogin({
+        action: { type: "startChat", characterId, characterName: name ?? undefined },
+        title: j ? `${name}${j}의 첫 만남` : "이 캐릭터와의 첫 만남",
+        message: "이 캐릭터와 대화하려면 로그인이 필요해요. 로그인하면 바로 대화가 시작돼요.",
+      });
+      return;
+    }
+    if (startingRef.current) return;
+    startingRef.current = true;
+    try {
+      const res = await api.post("/lobby/rooms", { characterId, chatMode: "SANDBOX" });
+      localStorage.setItem("roomId", res.data.roomId);
+      sfx.chime?.();
+      enterRoom(`/chat/${res.data.roomId}`);
+    } catch (e) {
+      alert(e.response?.data?.message || "입장에 실패했습니다.");
+      startingRef.current = false;
+    }
+  }, [guest, requireLogin, enterRoom]);
+
+  // ── 도우미 ↔ 문의 패널 (D-4 공존 + 연결) ──
+  const openHelperSupport = useCallback(({ tab, draft, category }) => {
+    const meta = HANDOFF_SUBJECT[category] || HANDOFF_SUBJECT.OTHER;
+    setHelperSupport({
+      tab,
+      draft: tab === "inquiry" && draft ? { body: draft, subject: meta.subject, type: meta.type, hint: Boolean(meta.hint) } : null,
+    });
+  }, []);
+  const askHelper = useCallback(() => {
+    setHelperSupport(null);
+    setHelperOpen(true);
+    trackHelperEvent("helper_open", "helper_open_support_qna");
+  }, []);
+
   const handleTab = (tab) => {
     if (activeTab === tab.key) return; // 동일 URL 히스토리 중복 push 방지
     if (guest && !tab.guestOk) {
@@ -179,8 +239,11 @@ export default function LobbyShell() {
 
   const outletContext = useMemo(() => ({
     guest, user, userInfo, refreshUserInfo, refreshUser,
-    requireLogin, openStore, enterRoom, isMobile,
-  }), [guest, user, userInfo, refreshUserInfo, refreshUser, requireLogin, openStore, enterRoom, isMobile]);
+    requireLogin, openStore, enterRoom, isMobile, openProfile, startSandboxChat,
+  }), [guest, user, userInfo, refreshUserInfo, refreshUser, requireLogin, openStore, enterRoom, isMobile, openProfile, startSandboxChat]);
+
+  // 도크는 셸 오버레이가 열려 있으면 숨긴다(탭 지역 시트 — 스토리 생성·극장 등 — 는 z-50 이상 백드롭이 덮는다)
+  const overlayOpen = Boolean(gate || showStore || showSettings || profile || helperSupport || helpPanelOpen || entering);
 
   return (
     <div className="aurora-shell relative w-full h-full overflow-hidden select-none">
@@ -243,7 +306,12 @@ export default function LobbyShell() {
                   <span className="text-lb-meta font-semibold text-white">{displayEnergy}</span>
                 </button>
               )}
-              {!guest && <HelpButton />}
+              {!guest && (
+                <HelpButton
+                  onAskHelper={HELPER_ENABLED && helperAvailable ? askHelper : null}
+                  onOpenChange={setHelpPanelOpen}
+                />
+              )}
               {!guest && (
                 <button
                   onClick={() => setShowSettings(true)}
@@ -275,7 +343,7 @@ export default function LobbyShell() {
         </header>
 
         {/* ── 탭 콘텐츠 — enter-only 페이드(이중 페이드 회귀 방지) ── */}
-        <main className={`flex-1 overflow-y-auto custom-scrollbar ${showBottomBar ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : "pb-8"}`}>
+        <main ref={mainRef} className={`flex-1 overflow-y-auto custom-scrollbar ${showBottomBar ? "pb-[calc(76px+env(safe-area-inset-bottom))]" : "pb-8"}`}>
           <Motion.div
             key={activeTab}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
@@ -310,6 +378,44 @@ export default function LobbyShell() {
           </nav>
         )}
       </div>
+
+      {/* ═══ 로비 도우미 '노아' — 도크(전 탭) + 패널 (docs/69, VITE_HELPER_ENABLED) ═══ */}
+      <HelperRoot
+        guest={guest}
+        activeTab={activeTab}
+        bottomBar={showBottomBar}
+        scrollRef={mainRef}
+        overlayOpen={overlayOpen}
+        open={helperOpen}
+        onOpenChange={setHelperOpen}
+        onAvailability={setHelperAvailable}
+        startChat={startSandboxChat}
+        openProfile={openProfile}
+        openStore={openStore}
+        openSupport={openHelperSupport}
+        requireLogin={requireLogin}
+        enterRoom={enterRoom}
+      />
+
+      {/* ═══ 프로필 오버레이 → 대화 시작 (HomeTab·도우미 공용) ═══ */}
+      <CharacterProfileView
+        characterId={profile?.characterId ?? null}
+        variant="card"
+        open={Boolean(profile)}
+        onClose={() => setProfile(null)}
+        onStartChat={(id) => startSandboxChat(id, profile?.name ?? null)}
+      />
+
+      {/* ═══ 도우미발 문의 패널 — 초안 채운 문의하기 탭 / QnA (헤더 HelpButton과 별개 인스턴스) ═══ */}
+      {!guest && (
+        <SupportPanel
+          open={Boolean(helperSupport)}
+          onClose={() => setHelperSupport(null)}
+          initialTab={helperSupport?.tab || "qna"}
+          initialDraft={helperSupport?.draft || null}
+          onAskHelper={HELPER_ENABLED && helperAvailable ? askHelper : null}
+        />
+      )}
 
       {/* ═══ 오버레이 ═══ */}
       <AnimatePresence>

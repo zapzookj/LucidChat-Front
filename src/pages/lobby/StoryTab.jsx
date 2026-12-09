@@ -55,9 +55,22 @@ export default function StoryTab() {
   });
   const [theaterCreate, setTheaterCreate] = useState(null); // { world } | null
 
+  // [docs/69 OPEN_STORY_CREATE] 로비 도우미의 '스토리 시작' 버튼 진입 — 같은 라우터 state 관례.
+  //   도우미 패널은 스토리 탭 위에서도 열려 있으므로 **이미 마운트된 상태에서도** 받아야 한다 →
+  //   초기값이 아니라 location.key 단위 렌더 중 보정(이펙트 setState 회피). 이미 방이 있으면
+  //   StoryCreateFlow의 기존 409 → 덮어쓰기 확인 흐름이 그대로 받는다(새 분기 없음).
+  const createWorldId = !guest ? (location.state?.createWorldId ?? null) : null;
+  const [handledCreateKey, setHandledCreateKey] = useState(null);
+  if (createWorldId && handledCreateKey !== location.key) {
+    setHandledCreateKey(location.key);
+    setStoryCreate({ worldId: createWorldId });
+  }
+
   // 넘겨받은 state를 즉시 비운다 — 안 비우면 뒤로가기·새로고침에 플로우가 재발사된다.
   useEffect(() => {
-    if (location.state?.restartWorldId || location.state?.carryOver) navigate("/story", { replace: true, state: null });
+    if (location.state?.restartWorldId || location.state?.carryOver || location.state?.createWorldId) {
+      navigate("/story", { replace: true, state: null });
+    }
   }, [location.state, navigate]);
 
   // 초기 상태(null/false)가 곧 로딩 상태 — 이펙트 본문에선 fetch만, 동기 setState 없음
