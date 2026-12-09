@@ -200,7 +200,9 @@ export default function HelperRoot({
         <HelperPanel
           open={open}
           mobile={bottomBar}
-          onClose={close}
+          // 위에 스토어처럼 Esc를 안 받는 오버레이가 떠 있으면 포커스가 패널에 남아 Esc가 노아를 닫는다 — 막는다
+          // (2026-12-10 브라우저 실측). 오버레이가 있을 땐 패널의 닫기 버튼도 가려져 있어 다른 경로는 없다.
+          onClose={() => { if (!overlayOpen) close(); }}
           helper={helper}
           onReset={reset}
           onSend={sendMessage}

@@ -115,8 +115,11 @@ export default function HelperLoop({ emotion = DEFAULT_EMOTION, variant = "banne
     layer = <LoopVideo art={art} crop={crop} playing={visible} />;
   }
 
+  // 호출부가 absolute/fixed를 주면 relative를 붙이지 않는다 — 둘 다 있으면 Tailwind 순서상 relative가 이겨
+  // inset-0이 무시되고 높이 0으로 접힌다(2026-12-10 브라우저 실측: 패널 배너가 안 보였다).
+  const positioned = /(^|\s)(absolute|fixed)(\s|$)/.test(className);
   return (
-    <span className={`relative block overflow-hidden ${className}`} style={{ background: STAGE_BG }} aria-hidden="true">
+    <span className={`${positioned ? "" : "relative "}block overflow-hidden ${className}`} style={{ background: STAGE_BG }} aria-hidden="true">
       <AnimatePresence initial={false}>
         <Motion.span
           key={key}
