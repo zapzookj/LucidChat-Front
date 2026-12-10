@@ -11,6 +11,7 @@ import CharacterDisplay, { resolveCharacterImage } from "../components/Character
 import { isStageEnabled } from "../components/stage/flags";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
+import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony } from "../components/stage/panels";
 import { StageTint, useEmotionPerformance, specOf } from "../components/stage/cast";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
@@ -71,6 +72,14 @@ import { buildSceneHistoryIndex } from "../utils/sceneHistoryMap";
 // [2026-08-07 디오라마 이식] 과거 씬 리플레이 — 히스토리 행 클릭 → 그 시점 씬 무대 재현 (V1/V2 공용)
 import useSceneReplay from "../hooks/useSceneReplay";
 import SceneReplayOverlay from "../components/SceneReplayOverlay";
+
+// [채팅 무대 5단계] 새 패널(지난 대화)은 초점을 가둔다. 그 위에 뜨는 옛 확인 · 싫어요 사유 · 신고 창이
+// 대화 상자임을 알리고 초점을 받아야 Esc · Tab이 아래 패널이 아니라 이 창에 듣는다(useOverlayFocus의 양보 규칙).
+// 플래그가 켜졌을 때만 붙인다.
+const focusModalOnMount = (el) => {
+  if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+};
+const STAGE_MODAL_PROPS = { role: "dialog", "aria-modal": "true", tabIndex: -1, ref: focusModalOnMount, style: { outline: "none" } };
 
 const ChatPage = () => {
   const { user, logout, refreshUser } = useAuth();
@@ -2596,6 +2605,14 @@ const ChatPage = () => {
     mode: stageUi && !stageNpc ? "full" : "off", // CharacterDisplay의 castV2와 같은 조건(슬러그가 비면 그쪽이 기본 캐릭터를 세운다)
   });
   // 방금 내가 보낸 말 — 과거 장면을 다시 볼 때는 보이지 않는다
+  const stageAvatarUrl = /^https?:\/\//i.test(roomInfo?.defaultImageUrl || "")
+    ? roomInfo.defaultImageUrl
+    : resolveCharacterImage(roomInfo?.characterSlug, roomInfo?.defaultOutfit, "NEUTRAL");
+  // 지난 대화의 씬 일러 표시 자리(메시지 순번 → 씬). 운영 패널이 열릴 때마다 계산하던 것과 같은 함수.
+  const stageSceneMarkers = useMemo(
+    () => (stageUi && showHistory ? buildSceneHistoryIndex(messages, sceneStage.historyScenes).markersByMessageIndex : null),
+    [stageUi, showHistory, messages, sceneStage.historyScenes],
+  );
   const stageLastUserText = useMemo(() => {
     if (!stageUi || replayView) return "";
     const last = messages.findLast?.((m) => m.role === 'USER');
@@ -2686,7 +2703,7 @@ const ChatPage = () => {
       </div>
 
        {/* ═══ [Phase 5.5-P] Biometric Status Panel (좌측 전체 활용) ═══ */}
-      <BiometricStatusPanel
+      {!stageUi && <BiometricStatusPanel
         isOpen={showStatusPanel}
         onClose={() => setShowStatusPanel(false)}
         excludeRef={statusToggleRef}
@@ -2704,7 +2721,75 @@ const ChatPage = () => {
         onUnlockSecret={() => { setShowStatusPanel(false); setStoreInitialTab("secret"); setShowStore(true); }}
         /* [docs/19 §F D-32-2] 히로인 전환 시 '직전 턴 ↑↓' 추세가 다른 캐릭터 값과 비교되는 것을 막는 식별자 */
         characterId={roomInfo?.characterId}
-      />
+      />}
+      {/* [채팅 무대 5단계] 관계 보기 · 프로필 · 지난 대화 · 승급 연출 — 값과 핸들러는 위 운영 패널과 같은 것을 넘긴다 */}
+      {stageUi && (
+        <RelationPanel
+          open={showStatusPanel}
+          onClose={() => setShowStatusPanel(false)}
+          stats={characterStats}
+          emotion={displayedEmotion}
+          characterThought={characterThought}
+          characterId={roomInfo?.characterId}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          avatarUrl={stageAvatarUrl}
+          statusLevel={roomInfo?.statusLevel || "STRANGER"}
+          isSecretMode={roomInfo?.secretModeActive}
+          onUnlockSecret={() => { setShowStatusPanel(false); setStoreInitialTab("secret"); setShowStore(true); }}
+          onOpenProfile={roomInfo?.characterId ? () => { sfx.click(); setShowStatusPanel(false); setShowProfile(true); } : undefined}
+        />
+      )}
+      {stageUi && (
+        <ProfilePanel
+          open={showProfile}
+          onClose={() => setShowProfile(false)}
+          characterId={roomInfo?.characterId}
+          onOpenRelation={() => { sfx.click(); setShowProfile(false); setShowStatusPanel(true); }}
+        />
+      )}
+      {stageUi && (
+        <HistoryPanel
+          open={showHistory}
+          onClose={() => { sfx.click(); setShowHistory(false); }}
+          messages={messages}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          accent={specOf(displayedEmotion).color}
+          loadingMore={historyLoading}
+          hasMore={hasMoreHistory}
+          onScroll={handleHistoryScroll}
+          endRef={logsEndRef}
+          sceneMarkers={stageSceneMarkers}
+          onJumpScene={(ordinal) => {
+            sfx.click();
+            replay.exit(); // 다시 보기 중에는 그림 무대가 내려가 있다 — 먼저 지금 장면으로 돌아온다(운영과 같은 순서)
+            sceneStage.goToTurn(ordinal ?? Number.POSITIVE_INFINITY);
+            setShowHistory(false);
+          }}
+          onReplay={(idx) => { sfx.click(); if (replay.enter(idx)) setShowHistory(false); }}
+          onUnlockThought={async (msg) => {
+            try {
+              const res = await api.post(`/chat/rooms/${roomId}/logs/${msg.logId}/unlock-thought`);
+              setMessages((prev) => prev.map((m) => (m.logId === msg.logId ? { ...m, innerThought: res.data.innerThought, thoughtUnlocked: true } : m)));
+              setEnergy((prev) => Math.max(0, prev - 1));
+              showToast("💭 속마음이 해금되었습니다!", "success");
+            } catch {
+              showToast("해금에 실패했습니다.", "error");
+            }
+          }}
+          onRate={(logId, rating) => handleRateLog(logId, rating)}
+          onReport={(msg) => setReportModal({ logId: msg.logId, message: msg.content, speaker: roomInfo?.characterName })}
+          onDelete={handleDeleteLog}
+          ending={roomInfo?.endingReached ? { title: roomInfo?.endingTitle, onReplay: retryEnding } : null}
+          onClearAll={handleClearHistory}
+        />
+      )}
+      {stageUi && (
+        <PromotionCeremony
+          result={promotionOverlay === 'SUCCESS' ? promotionResult : null}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          onClose={dismissPromotionOverlay}
+        />
+      )}
 
 
       <VoiceConfirmDialog voice={voice} />
@@ -2837,14 +2922,14 @@ const ChatPage = () => {
       />}
 
       {/* [Profile v2] 캐릭터 프로필 — STATUS와 같은 맥락의 우측 사이드 패널. CTA는 "대화로 돌아가기"(닫기) */}
-      <CharacterProfileView
+      {!stageUi && <CharacterProfileView
         characterId={roomInfo?.characterId}
         variant="panel"
         open={showProfile}
         onClose={() => setShowProfile(false)}
         onStartChat={null}
         excludeRef={profileToggleRef}
-      />
+      />}
 
       {/* [Phase B · 단계3] 모바일 오버플로 메뉴 시트 — 기존 상태/핸들러만 호출 */}
       {isMobile && !stageUi && (
@@ -2939,7 +3024,7 @@ const ChatPage = () => {
 
       {/* ━━━━━━━ [Phase 5] PROMOTION SUCCESS Overlay ━━━━━━━ */}
       <AnimatePresence>
-        {promotionOverlay === 'SUCCESS' && promotionResult && (() => {
+        {!stageUi && promotionOverlay === 'SUCCESS' && promotionResult && (() => {
           const rc = getRelationColor(promotionResult.targetRelation);
           return (
           <motion.div
@@ -3078,7 +3163,7 @@ const ChatPage = () => {
       {/* Confirm Modal */}
       <AnimatePresence>
         {confirmModal && (
-            <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <div {...(stageUi ? STAGE_MODAL_PROPS : null)} className="fixed inset-0 z-[110] flex items-center justify-center p-4">
                 <motion.div 
                     initial={{ opacity: 0 }} 
                     animate={{ opacity: 1 }} 
@@ -3171,9 +3256,7 @@ const ChatPage = () => {
           title={roomInfo?.characterName}
           subtitle="프로필 보기"
           whoLabel={`${roomInfo?.characterName || "캐릭터"} 프로필 보기`}
-          avatarUrl={/^https?:\/\//i.test(roomInfo?.defaultImageUrl || "")
-            ? roomInfo.defaultImageUrl
-            : resolveCharacterImage(roomInfo?.characterSlug, roomInfo?.defaultOutfit, "NEUTRAL")}
+          avatarUrl={stageAvatarUrl}
           whoOpen={showProfile}
           onOpenWho={roomInfo?.characterId ? () => { sfx.click(); setShowProfile(true); } : undefined}
           energy={energy}
@@ -3200,7 +3283,7 @@ const ChatPage = () => {
           voice={voice}
           bgm={{ playing: isBgmPlaying, onToggle: toggleBgm, volume: bgmVolume, onVolume: setBgmVolume }}
           boost={{ on: boostMode, isSubscriber, onToggle: (v) => setBoostMode(v), onOpenStore: () => { setStoreInitialTab("pass"); setShowStore(true); } }}
-          store={{ energy, onOpen: (tab) => { setStoreInitialTab(tab); setShowStore(true); } }}
+          store={{ energy, freeEnergy, paidEnergy, freeEnergyMax, onOpen: (tab) => { setStoreInitialTab(tab); setShowStore(true); } }}
           secret={{ active: !!roomInfo?.secretModeActive, onToggle: () => (roomInfo?.secretModeActive ? toggleSecretMode() : setShowSecretFlow(true)) }}
           account={{
             nickname: userInfo.nickname,
@@ -3464,7 +3547,7 @@ const ChatPage = () => {
 
       {/* History Modal */}
       <AnimatePresence>
-        {showHistory && (
+        {showHistory && !stageUi && (
           <motion.div 
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
@@ -3786,6 +3869,7 @@ const ChatPage = () => {
       <AnimatePresence>
         {dislikeModal && (
           <motion.div
+            {...(stageUi ? STAGE_MODAL_PROPS : null)}
             className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -3839,7 +3923,7 @@ const ChatPage = () => {
       {/* [Phase 6] 채팅 응답 신고 모달 */}
       <AnimatePresence>
         {reportModal && (
-          <motion.div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.div {...(stageUi ? STAGE_MODAL_PROPS : null)} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setReportModal(null)} />
             <motion.div
               className="relative z-10 w-full max-w-sm mx-4 mb-4 sm:mb-0 rounded-2xl p-5 border border-white/10"

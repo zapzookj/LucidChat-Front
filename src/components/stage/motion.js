@@ -53,6 +53,9 @@ export const SPRING = Object.freeze({
 /** 차례로 등장하는 간격(초). */
 export const STAGGER = Object.freeze({ list: 0.055, choice: 0.07, reward: 0.22, gain: 0.3 });
 
+/** 승급 연출의 차례(초). 메달 → 머리말 → 단계 이름(글자마다) → 설명 → 새로 열린 것 → 버튼. */
+export const PROMO = Object.freeze({ medal: 0.2, kicker: 0.5, name: 0.62, letter: 0.07, desc: 0.95, unlocks: 1.15, button: 0.15, confetti: 0.55 });
+
 /** 자주 쓰는 전이 묶음. */
 export const TRANSITION = Object.freeze({
   press: { duration: DUR.press, ease: EASE.standard },

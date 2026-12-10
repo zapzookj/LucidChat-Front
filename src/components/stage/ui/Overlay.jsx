@@ -1,4 +1,4 @@
-import { Children, useId, useRef } from "react";
+import { Children, Fragment, useId, useRef } from "react";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import useOverlayFocus from "../../mobile/useOverlayFocus";
@@ -20,7 +20,8 @@ import IconButton from "./IconButton";
  * "무대 안 z-st-sheet / body 포털" 중 하나로 정한다(docs/70 M-7).
  *
  * Props: open, onClose, title, side("right"|"left" — 데스크톱), headerExtra, footer,
- *        widthClass(데스크톱 폭), forceMode("sheet"|"panel" — 미리보기용)
+ *        widthClass(데스크톱 폭), forceMode("sheet"|"panel" — 미리보기용),
+ *        onBodyScroll(본문 스크롤 — 지난 대화의 "위로 올리면 더 불러오기")
  */
 export default function Overlay({
   open,
@@ -32,6 +33,7 @@ export default function Overlay({
   children,
   widthClass = "w-[min(440px,92vw)]",
   forceMode,
+  onBodyScroll,
   className = "",
 }) {
   const { reduce } = useStageMotion();
@@ -105,8 +107,8 @@ export default function Overlay({
               {headerExtra}
               <IconButton icon={X} label="닫기" tone="solid" onClick={onClose} />
             </header>
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-5 custom-scrollbar">
-              {Children.toArray(children).map((child, i) =>
+            <div onScroll={onBodyScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-5 custom-scrollbar">
+              {flatten(children).map((child, i) =>
                 child && child.type === OverlayItem ? <OverlayItem {...child.props} index={i} key={child.key ?? i} /> : child,
               )}
             </div>
@@ -116,6 +118,11 @@ export default function Overlay({
       ) : null}
     </AnimatePresence>
   );
+}
+
+/** 조건부로 묶은 <>…</> 안의 Item도 차례를 받도록 Fragment를 편다. */
+function flatten(children) {
+  return Children.toArray(children).flatMap((c) => (c && c.type === Fragment ? flatten(c.props.children) : [c]));
 }
 
 /** 시트 안에서 차례로 올라오는 한 덩어리. */

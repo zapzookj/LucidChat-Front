@@ -6,6 +6,7 @@ import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../compone
 import CharacterDisplay from "../components/CharacterDisplay";
 import { TopBar, MenuSheet } from "../components/stage/system";
 import { StageDialogue, ThoughtBubble } from "../components/stage/dialogue";
+import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony } from "../components/stage/panels";
 
 // 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
 const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${emo.toLowerCase()}.png`;
@@ -99,6 +100,62 @@ function DialogueDemo() {
 }
 
 /** 3단계 — 상단 바와 메뉴. 실제 화면은 페이지의 상태·핸들러를 넘긴다. 여기서는 가짜 값으로 돌린다. */
+/** 5단계 — 패널. 값은 전부 예시다(서버를 부르지 않는다). */
+const DEMO_PROFILE = {
+  name: "아이리", age: 19, role: "저택의 메이드", difficulty: "NORMAL", moodTags: ["다정함", "성실", "수줍음"], worldName: "저택",
+  defaultImageUrl: SPRITE("JOY"), profileQuote: "필요하신 게 있으면 뭐든 말씀해 주세요. …정말 뭐든지요.",
+  height: "158cm", likes: "홍차, 비 오는 오후", dislikes: "시끄러운 곳", hobby: null,
+  appearance: "연분홍 단발에 하늘색 눈.", clothing: "검은 메이드복에 흰 앞치마, 머리에는 프릴 헤드드레스.",
+};
+const DEMO_LOG = [
+  { role: "SYSTEM", logId: 1, cleanContent: "아이리가 찻잔을 내려놓고 고개를 든다." },
+  { role: "ASSISTANT", logId: 2, cleanContent: "어서 오세요. 오늘은 조금 늦으셨네요.", hasInnerThought: true, thoughtUnlocked: true, innerThought: "기다린 건 아니지만… 조금 걱정했어." },
+  { role: "USER", logId: 3, cleanContent: "미안, 오는 길에 꽃을 좀 샀어." },
+  { role: "NPC", logId: 4, speaker: "집사", cleanContent: "*헛기침을 한다*\n아가씨, 손님이 오셨습니다." },
+  { role: "USER", logId: 5, cleanContent: "*꽃다발을 내민다* 이거, 받아 줘." },
+  { role: "ASSISTANT", logId: 6, cleanContent: "*아이리의 손끝이 앞치마 자락을 만지작거린다.*\n그, 그런 말은 갑자기 하시면 곤란해요…", hasInnerThought: true, thoughtUnlocked: false, rating: "LIKE" },
+];
+function PanelsDemo() {
+  const [which, setWhich] = useState(null);
+  const [mode, setMode] = useState("panel");
+  const [level, setLevel] = useState("ACQUAINTANCE");
+  const [secret, setSecret] = useState(false);
+  const [stats, setStats] = useState({ intimacy: 22, affection: 36, dependency: 8, playfulness: 14, trust: 30, lust: 12, corruption: 4, obsession: 9 });
+  const [log, setLog] = useState(DEMO_LOG);
+  const [promo, setPromo] = useState(null);
+  const [note, setNote] = useState("—");
+  const open = (w) => () => setWhich(w);
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">패널 (5단계)</h2>
+      <div className="flex flex-wrap gap-2" data-testid="panels-demo">
+        <Chip selected={mode === "sheet"} onClick={() => setMode(mode === "sheet" ? "panel" : "sheet")}>시트로 열기</Chip>
+        <Chip onClick={open("rel")}>관계 보기</Chip>
+        <Chip onClick={open("prof")}>프로필</Chip>
+        <Chip onClick={open("hist")}>지난 대화</Chip>
+        <Chip onClick={() => setStats((s) => ({ ...s, affection: s.affection + 6, trust: s.trust - 3 }))}>한 턴 변화</Chip>
+        <Chip onClick={() => setLevel((l) => ({ STRANGER: "ACQUAINTANCE", ACQUAINTANCE: "FRIEND", FRIEND: "LOVER", LOVER: "ENEMY", ENEMY: "STRANGER" })[l])}>단계: {level}</Chip>
+        <Chip selected={secret} onClick={() => setSecret((v) => !v)}>시크릿</Chip>
+        <Chip onClick={() => setPromo({ targetRelation: "FRIEND", targetDisplayName: "친구", unlocks: [{ type: "LOCATION", displayName: "아이리의 정원" }, { type: "OUTFIT", displayName: "외출복" }] })}>승급 연출</Chip>
+        <Chip onClick={() => setPromo({ targetRelation: "LOVER", targetDisplayName: "연인", unlocks: [] })}>승급(해금 없음)</Chip>
+      </div>
+      <p className="text-st-meta text-stage-tx2" data-testid="panels-note">마지막 동작: {note}</p>
+      <RelationPanel open={which === "rel"} onClose={open(null)} forceMode={mode} loadSecretStatus={false} stats={stats} emotion="SHY" characterId={1} characterName="아이리" avatarUrl={SPRITE("NEUTRAL")} statusLevel={level} isSecretMode={secret} characterThought="오늘은 조금 늦게 오셨네. …기다린 건 아니지만." onUnlockSecret={() => setNote("시크릿 해금")} onOpenProfile={open("prof")} />
+      <ProfilePanel open={which === "prof"} onClose={open(null)} forceMode={mode} characterId={1} preset={DEMO_PROFILE} onOpenRelation={open("rel")} />
+      <HistoryPanel
+        open={which === "hist"} onClose={open(null)} forceMode={mode} messages={log} characterName="아이리" accent="#f3a8c2" hasMore={false}
+        sceneMarkers={new Map([[2, [{ id: 9, turnIndex: 1, imageUrl: "https://assets.lucid-chat.com/backgrounds/garden_day.png" }]]])}
+        onJumpScene={(t) => setNote(`그림 보기 ${t}`)} onReplay={(i) => setNote(`다시 보기 ${i}`)}
+        onUnlockThought={async (m) => { await new Promise((r) => setTimeout(r, 600)); setLog((l) => l.map((x) => (x.logId === m.logId ? { ...x, thoughtUnlocked: true, innerThought: "…꽃이라니. 얼굴이 뜨거워." } : x))); }}
+        onRate={(id, r) => setLog((l) => l.map((x) => (x.logId === id ? { ...x, rating: x.rating === r ? null : r } : x)))}
+        onReport={() => setNote("신고")} onDelete={(id) => setLog((l) => l.filter((x) => x.logId !== id))}
+        ending={{ title: "비 오는 오후", onReplay: () => setNote("엔딩 다시 보기") }} onClearAll={() => setNote("모두 지우기")}
+      />
+      <PromotionCeremony result={promo} characterName="아이리" onClose={() => setPromo(null)} />
+    </section>
+  );
+}
+
 function SystemDemo() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState(undefined);
@@ -340,6 +397,7 @@ export default function StagePreview() {
           </div>
         </section>
 
+        <PanelsDemo />
         <DialogueDemo />
         <SystemDemo />
         <CastDemo />

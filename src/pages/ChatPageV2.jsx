@@ -10,6 +10,7 @@ import api from "../api/axios";
 import CharacterDisplay from "../components/CharacterDisplay";
 import { isStageEnabled } from "../components/stage/flags";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
+import { RelationPanel, ProfilePanel, PromotionCeremony } from "../components/stage/panels";
 import HelpButton from "../components/HelpButton";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
@@ -122,6 +123,7 @@ const ChatPage = () => {
   const { isMobile } = useDeviceProfile();
   // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
   const stageUi = isStageEnabled();
+  const [showStageProfile, setShowStageProfile] = useState(false); // [채팅 무대 5단계] 스토리에는 프로필 입구가 없었다 — 관계 보기에서 건너간다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const [roomInfo, setRoomInfo] = useState(null);
@@ -3603,7 +3605,7 @@ const ChatPage = () => {
       </div>
 
        {/* ═══ [Phase 5.5-P] Biometric Status Panel (좌측 전체 활용) ═══ */}
-      <BiometricStatusPanel
+      {!stageUi && <BiometricStatusPanel
         isOpen={showStatusPanel}
         onClose={() => closeStatusPanel()}
         excludeRef={statusToggleRef}
@@ -3620,7 +3622,39 @@ const ChatPage = () => {
         onUnlockSecret={() => { closeStatusPanel(); (isV2 ? handleOpenStoreV2 : (tab) => { setStoreInitialTab(tab); setShowStore(true); })("secret"); }}
         /* [docs/19 §F D-32-2] V2는 히로인 전환이 잦아 이 식별자가 없으면 5축 전부에 거짓 '직전 턴 ↓'가 붙는다 */
         characterId={roomInfo?.characterId}
-      />
+      />}
+      {/* [채팅 무대 5단계] 관계 보기 · 프로필 · 승급 연출. 지난 대화와 인물 카드는 6단계(스토리 무대)에서 바꾼다 */}
+      {stageUi && (
+        <RelationPanel
+          open={showStatusPanel}
+          onClose={() => closeStatusPanel()}
+          stats={characterStats}
+          emotion={displayedEmotion}
+          characterThought={characterThought}
+          characterId={roomInfo?.characterId}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          statusLevel={roomInfo?.statusLevel || "STRANGER"}
+          isSecretMode={roomInfo?.secretModeActive}
+          onUnlockSecret={() => { closeStatusPanel(); (isV2 ? handleOpenStoreV2 : (tab) => { setStoreInitialTab(tab); setShowStore(true); })("secret"); }}
+          /* 프로필로 건너갈 때는 인물 고정(statsPinnedHeroineIdRef)을 풀지 않는다 — 돌아왔을 때 같은 인물이어야 한다 */
+          onOpenProfile={roomInfo?.characterId ? () => { sfx.click(); setShowStatusPanel(false); setShowStageProfile(true); } : undefined}
+        />
+      )}
+      {stageUi && (
+        <ProfilePanel
+          open={showStageProfile}
+          onClose={() => setShowStageProfile(false)}
+          characterId={roomInfo?.characterId}
+          onOpenRelation={() => { sfx.click(); setShowStageProfile(false); setShowStatusPanel(true); }}
+        />
+      )}
+      {stageUi && (
+        <PromotionCeremony
+          result={promotionOverlay === 'SUCCESS' ? promotionResult : null}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          onClose={dismissPromotionOverlay}
+        />
+      )}
 
 
       <VoiceConfirmDialog voice={voice} />
@@ -3846,7 +3880,7 @@ const ChatPage = () => {
 
       {/* ━━━━━━━ [Phase 5] PROMOTION SUCCESS Overlay ━━━━━━━ */}
       <AnimatePresence>
-        {promotionOverlay === 'SUCCESS' && promotionResult && (() => {
+        {!stageUi && promotionOverlay === 'SUCCESS' && promotionResult && (() => {
           const rc = getRelationColor(promotionResult.targetRelation);
           return (
           <motion.div

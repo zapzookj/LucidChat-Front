@@ -19,7 +19,7 @@ import { fetchUnreadCount } from "../../../api/SupportApi";
  *   voice       보이스 훅 값(mode.available/enabled/energyCost, toggle, busy, volume, setVolume)
  *   bgm         { playing, onToggle, volume, onVolume }
  *   boost       { on, isSubscriber, onToggle, onOpenStore }
- *   store       { energy, onOpen(tab) }
+ *   store       { energy, freeEnergy, paidEnergy, onOpen(tab) } — free/paid가 오면 내역을 한 줄로 보인다
  *   secret      { active, onToggle }
  *   account     { nickname, onNickname, onSave, saving, locked, callName, persona, personaEmpty, personaNote, onRefreshPersona, refreshing }
  *   (도움말 · 문의는 늘 들어간다 — 읽지 않은 답변 수를 함께 보인다)
@@ -161,6 +161,20 @@ export default function MenuSheet({ open, onClose, nav = {}, voice, bgm, boost, 
           {store ? (
             <div className={CARD}>
               <Row first icon={Gem} title="상점" hint="에너지 충전 · 구독" value={store.energy != null ? `에너지 ${store.energy}` : undefined} onClick={go(() => store.onOpen?.("energy"))} />
+              {store.freeEnergy != null ? (
+                <div className="pb-3 pt-1" data-stage="energy-detail">
+                  {store.freeEnergyMax ? (
+                    <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full bg-white/10">
+                      <i className="block bg-stage-warn" style={{ width: `${Math.min(100, (store.freeEnergy / store.freeEnergyMax) * 100)}%` }} />
+                    </div>
+                  ) : null}
+                  <p className="mt-1.5 text-st-meta text-stage-tx1 tabular-nums">
+                    자연 에너지 <b className="text-stage-tx0">{store.freeEnergy}{store.freeEnergyMax ? ` / ${store.freeEnergyMax}` : ""}</b>
+                    {" · "}충전 에너지 <b className="text-stage-tx0">{store.paidEnergy || 0}</b>
+                  </p>
+                  <p className="mt-0.5 text-st-meta text-stage-tx2">자연 에너지부터 쓰고, 다 쓰면 충전 에너지를 써요.</p>
+                </div>
+              ) : null}
             </div>
           ) : null}
           {boost ? (
