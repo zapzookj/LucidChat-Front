@@ -6,7 +6,7 @@ import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../compone
 import CharacterDisplay from "../components/CharacterDisplay";
 import { TopBar, MenuSheet } from "../components/stage/system";
 import { StageDialogue, ThoughtBubble } from "../components/stage/dialogue";
-import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony } from "../components/stage/panels";
+import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony, HeroinePanel, heroineHex } from "../components/stage/panels";
 
 // 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
 const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${emo.toLowerCase()}.png`;
@@ -100,6 +100,53 @@ function DialogueDemo() {
 }
 
 /** 3단계 — 상단 바와 메뉴. 실제 화면은 페이지의 상태·핸들러를 넘긴다. 여기서는 가짜 값으로 돌린다. */
+/** 6단계 — 스토리 무대. 선택지 · 행동 칩 · 사건 뒤 차례 · 인물 카드. 값은 전부 예시다. */
+const DEMO_HEROINES = [
+  { characterId: 1, name: "아이리", profileImageUrl: SPRITE("NEUTRAL"), dynamicRelationTag: "조심스러운 호기심", statAffection: 36, statIntimacy: 22 },
+  { characterId: 2, name: "연화", profileImageUrl: null, dynamicRelationTag: null, statAffection: 12, statIntimacy: 8 },
+];
+const DEMO_OPTIONS = ["조용히 옆에 앉는다", "무슨 책인지 묻는다", "차를 한 잔 부탁한다. 오늘은 조금 길게 이야기하고 싶으니까."];
+function StoryDemo() {
+  const [mobile, setMobile] = useState(false);
+  const [options, setOptions] = useState(DEMO_OPTIONS);
+  const [actions, setActions] = useState(true);
+  const [event, setEvent] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [energy, setEnergy] = useState(12);
+  const [sent, setSent] = useState("");
+  const [who, setWho] = useState(false);
+  const [note, setNote] = useState("—");
+  const scene = event ? { isEvent: true, narration: "복도 끝에서 발소리가 멈춘다. 누군가 문 앞에 서 있다." } : DEMO_SCENES[0];
+  const send = (t) => { setSent(t); setOptions([]); setTyping(true); setTimeout(() => { setTyping(false); setOptions(DEMO_OPTIONS); }, 2600); };
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">스토리 무대 (6단계)</h2>
+      <div className="flex flex-wrap gap-2" data-testid="story-demo">
+        <Chip selected={mobile} onClick={() => setMobile((v) => !v)}>모바일 폭</Chip>
+        <Chip selected={options.length > 0} onClick={() => setOptions((o) => (o.length ? [] : DEMO_OPTIONS))}>선택지</Chip>
+        <Chip selected={actions} onClick={() => setActions((v) => !v)}>행동 칩</Chip>
+        <Chip selected={event} onClick={() => setEvent((v) => !v)}>사건 장면</Chip>
+        <Chip selected={energy <= 0} onClick={() => setEnergy((e) => (e > 0 ? 0 : 12))}>에너지 0</Chip>
+        <Chip onClick={() => setWho(true)}>인물 카드</Chip>
+      </div>
+      <p className="text-st-meta text-stage-tx2" data-testid="story-note">마지막 동작: {note}</p>
+      <div data-testid="story-stage" className="relative mx-auto overflow-hidden rounded-st-2 border border-stage-line" style={{ height: 660, width: mobile ? 375 : "100%", background: "linear-gradient(180deg,#27324f,#5a5f8a 60%,#8a7f9a)" }}>
+        <div className="absolute inset-0 flex items-end justify-center">
+          <CastSlot source={{ kind: "png", url: SPRITE("NEUTRAL") }} alt="아이리" className="h-[92%]" />
+        </div>
+        <StageDialogue
+          mobile={mobile} characterName="아이리" nickname="종원" scene={scene} isTyping={typing} onSend={send} energy={energy} chatMode="STORY"
+          hasNextScene={false} onNextScene={() => setNote("다음 장면(사건)")} emotion="NEUTRAL" onOpenStatusPanel={() => setWho(true)} onOpenStore={() => setEnergy(30)}
+          lastUserText={sent} nameColor={heroineHex(1, DEMO_HEROINES)} statusLabel="" statusHint="인물 관계 보기"
+          storyV2Mode dialogueOptions={options} onSelectDialogueOption={(o) => { setNote(`선택: ${o}`); send(o); }}
+          showStoryActions={actions} onStoryAction={(t) => setNote(`행동: ${t}`)}
+        />
+      </div>
+      <HeroinePanel open={who} onClose={() => setWho(false)} forceMode={mobile ? "sheet" : "panel"} heroines={DEMO_HEROINES} currentSpeakerCharacterId={1} onSelect={(h) => { setNote(`인물: ${h.name}`); setWho(false); }} />
+    </section>
+  );
+}
+
 /** 5단계 — 패널. 값은 전부 예시다(서버를 부르지 않는다). */
 const DEMO_PROFILE = {
   name: "아이리", age: 19, role: "저택의 메이드", difficulty: "NORMAL", moodTags: ["다정함", "성실", "수줍음"], worldName: "저택",
@@ -397,6 +444,7 @@ export default function StagePreview() {
           </div>
         </section>
 
+        <StoryDemo />
         <PanelsDemo />
         <DialogueDemo />
         <SystemDemo />

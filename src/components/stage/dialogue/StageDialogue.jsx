@@ -10,6 +10,7 @@ import { DUR, EASE, LOOP, SPRING, TRANSITION, TYPE_MS, pressable, useStageMotion
 import { Button, Notice } from "../ui";
 import GainLane from "./GainLane";
 import useTypedText from "./useTypedText";
+import StoryChoices from "./StoryChoices";
 
 /**
  * [채팅 무대 4단계] 대화 층(L3) — 자유 채팅.
@@ -25,6 +26,10 @@ import useTypedText from "./useTypedText";
  *   lastUserText   방금 내가 보낸 말 (없으면 그리지 않는다)
  *   nameColor      이름표 옆 막대 색 — 지금 감정의 색
  *   statusLabel    관계 단계 이름 ("지인" 등). 심박 알약 뒤에 붙는다
+ *   statusHint     심박 알약이 여는 것의 이름 (기본 "관계 보기", 스토리는 "인물 관계 보기")
+ *
+ * [6단계] 스토리(storyV2Mode)에서는 입력창 위에 선택지 · 행동 칩(StoryChoices)이 놓이고,
+ * 사건 장면 뒤에도 입력창이 남는다(운영과 같다 — 사건이 상황을 던지고 유저가 받아친다).
  */
 const MAX_LEN = 200;
 const WAIT_LINES = ["당신의 말을 듣고 있어요", "어떻게 답할지 고르는 중이에요", "말을 다듬고 있어요"];
@@ -63,6 +68,13 @@ export default function StageDialogue({
   lastUserText = "",
   nameColor = "#d2c3fa",
   statusLabel = "",
+  statusHint = "관계 보기",
+  speakerIsNpc, // 페이지가 알려 주면 그대로 쓴다. 스토리는 장면마다 말하는 인물이 바뀌어 이름 비교로는 가릴 수 없다
+  storyV2Mode = false,
+  dialogueOptions = [],
+  onSelectDialogueOption,
+  showStoryActions = false,
+  onStoryAction,
 }) {
   const { reduce } = useStageMotion();
   const [input, setInput] = useState("");
@@ -79,7 +91,7 @@ export default function StageDialogue({
   const voicePending = Boolean(voice?.presentationPending && !isEvent);
   const directorOngoing = eventStatus === "ONGOING";
   const storyLike = chatMode === "STORY" || chatMode === "SANDBOX";
-  const isNpc = !!speaker && speaker !== characterName;
+  const isNpc = speakerIsNpc ?? (!!speaker && speaker !== characterName);
   const speakerName = speaker || characterName;
   const showTabs = storyLike && thoughtUnlocked && !!innerThought && !isEvent;
 
@@ -122,7 +134,8 @@ export default function StageDialogue({
     const t = setInterval(() => setWaitIdx((i) => Math.min(i + 1, WAIT_LINES.length - 1)), DUR.waitSwap * 1000);
     return () => { clearInterval(t); setWaitIdx(0); };
   }, [waiting]);
-  const waitText = directorOngoing ? "상황이 펼쳐지고 있어요" : isEvent ? "다음 장면을 준비하고 있어요" : WAIT_LINES[waitIdx];
+  // 스토리는 한 인물이 답하는 게 아니라 장면이 이어지는 것이라 문구를 따로 둔다(운영 "장면을 그리는 중…"의 자리. 씬 일러의 "그리는 중"과 겹치지 않게 바꿨다).
+  const waitText = directorOngoing ? "상황이 펼쳐지고 있어요" : isEvent ? "다음 장면을 준비하고 있어요" : storyV2Mode ? "이야기를 이어 쓰고 있어요" : WAIT_LINES[waitIdx];
 
   const canAdvance = tab === "line" && !isTyping && !voicePending && (!line.done || hasNextScene || isEvent);
   const advance = () => {
@@ -145,7 +158,9 @@ export default function StageDialogue({
   const trimmed = input.trimStart();
   const actionMode = trimmed.startsWith("*") && !trimmed.slice(1).includes("*");
   const canDirector = !!onRequestDirector && storyLike && topicConcluded && !directorOngoing && !awaitingFinalResult && !isTyping && energy >= 1;
-  const showComposer = tab === "line" && !hasNextScene && !awaitingFinalResult && !isEvent;
+  const showComposer = tab === "line" && !hasNextScene && !awaitingFinalResult && (!isEvent || storyV2Mode);
+  // 스토리의 마지막 사건 장면에서는 "다음"이 갈 곳이 없다 — 입력창이 그 자리다.
+  const showNext = canAdvance && !(storyV2Mode && isEvent && line.done && !hasNextScene);
   const empty = !scene?.dialogue && !scene?.narration && !isTyping;
 
   return (
@@ -233,7 +248,7 @@ export default function StageDialogue({
               animate={pulseCtl}
               {...pressable(false)}
               onClick={onOpenStatusPanel}
-              aria-label={`${characterName}의 심박 ${pulse.label}${statusLabel ? ` · ${statusLabel}` : ""} — 관계 보기`}
+              aria-label={`${speakerName || characterName}의 심박 ${pulse.label}${statusLabel ? ` · ${statusLabel}` : ""} — ${statusHint}`}
               title="관계 보기"
               className={`flex-none flex items-center gap-2 min-h-st-tap pl-3 pr-2.5 rounded-full border whitespace-nowrap ${mobile ? "order-2" : ""}  bg-stage-ink/60 backdrop-blur-md text-st-chip font-bold text-stage-tx0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-accent`}
               style={{ borderColor: `color-mix(in srgb, ${pulse.color} 45%, transparent)` }}
@@ -306,7 +321,7 @@ export default function StageDialogue({
             </motion.div>
           )}
 
-          {canAdvance ? (
+          {showNext ? (
             <motion.button
               type="button"
               onClick={(e) => { e.stopPropagation(); advance(); }}
@@ -324,6 +339,20 @@ export default function StageDialogue({
             <p role="status" className="mt-2 text-st-meta text-stage-tx2">마무리하는 중이에요…</p>
           ) : null}
         </div>
+
+        {/* 스토리 — 선택지 · 행동 칩 */}
+        {/* 글이 다 찍힌 뒤에 뜬다 — 읽기 전에 고르라고 내밀지 않는다 */}
+        {showComposer && storyV2Mode && line.done ? (
+          <StoryChoices
+            options={dialogueOptions}
+            onSelect={onSelectDialogueOption}
+            actions={showStoryActions}
+            onAction={onStoryAction}
+            disabled={isTyping || blocked}
+            actionsDisabled={isTyping}
+            turnCue={isEvent}
+          />
+        ) : null}
 
         {/* 안내 카드 — 에너지 */}
         <AnimatePresence>

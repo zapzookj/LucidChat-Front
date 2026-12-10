@@ -3,4 +3,6 @@ export { default as RelationPanel } from "./RelationPanel";
 export { default as ProfilePanel } from "./ProfilePanel";
 export { default as HistoryPanel } from "./HistoryPanel";
 export { default as PromotionCeremony } from "./PromotionCeremony";
+export { default as HeroinePanel } from "./HeroinePanel";
+export { heroineHex, heroineHexByName, NEUTRAL_HEX } from "./heroineColor";
 export { RELATION_THEME, RELATION_STEPS, relationTheme, josa } from "./relationTheme";

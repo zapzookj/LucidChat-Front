@@ -71,6 +71,7 @@ export default function HistoryPanel({
   messages = [],
   characterName = "캐릭터",
   accent = "#d2c3fa",
+  accentOf, // (msg) => 색. 스토리처럼 말하는 인물이 여럿일 때 말풍선마다 색을 가른다
   loadingMore = false,
   hasMore = false,
   onScroll,
@@ -181,7 +182,7 @@ export default function HistoryPanel({
                   type="button"
                   onClick={() => onReplay?.(idx)}
                   className={`${bubbleBase} ${me ? "border-stage-accent/50 bg-stage-accent/[0.12] text-stage-tx0 hover:bg-stage-accent/[0.18]" : "border-stage-line bg-white/[0.05] text-stage-tx0 hover:bg-white/[0.09]"}`}
-                  style={me ? undefined : { borderLeft: `3px solid ${npc ? "#f2a3ad" : accent}` }}
+                  style={me ? undefined : { borderLeft: `3px solid ${npc ? "#f2a3ad" : accentOf ? accentOf(msg) : accent}` }}
                 >
                   <span className="flex items-center mb-0.5">
                     <small className="text-st-meta font-bold text-stage-tx1">{who}</small>
@@ -227,8 +228,17 @@ export default function HistoryPanel({
               </div>
             );
           }
+          // 자유 채팅에서 이어 온 기록과 이 세계의 기록 사이에 한 번 긋는다(운영 스토리 지난 대화와 같은 자리 · 같은 문구).
+          const carried = !msg.imported && idx > 0 && messages[idx - 1]?.imported;
           return (
             <Fragment key={msg.logId != null ? `h-${msg.logId}-${dupe}` : `x-${idx}`}>
+              {carried ? (
+                <p role="separator" aria-label="자유 모드에서 이어진 기록 끝" className="flex items-center gap-3 text-st-meta text-stage-teal select-none">
+                  <i aria-hidden="true" className="h-px flex-1 bg-stage-teal/30" />
+                  자유 모드에서 이어진 기록 · 여기부터 이 세계
+                  <i aria-hidden="true" className="h-px flex-1 bg-stage-teal/30" />
+                </p>
+              ) : null}
               {row}
               {markers}
             </Fragment>
