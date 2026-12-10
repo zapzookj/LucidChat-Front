@@ -64,6 +64,7 @@ import useSceneIllustrations from "../hooks/useSceneIllustrations";
 import SceneIllustrationStage from "../components/SceneIllustrationStage";
 // [2026-07-31 에픽 B] 씬 일러 수동 요청 FAB — 유저 트리거 전용(5에너지, 실패 자동 환불)
 import SceneRequestButton from "../components/SceneRequestButton";
+import { SceneDock, SceneLayer } from "../components/stage/scene";
 // [Scene-Polish A] 인트로 나레이션 마지막 문장 재사용 + 주격 조사 유틸 (V1/V2 공유)
 import { extractLastSentence, subjectJosa } from "../utils/dialogueSanitizer";
 // [Scene-Polish C] 히스토리 클릭 → 씬 점프 (마커 행 + ordinal 매핑, V1/V2 공유)
@@ -263,7 +264,10 @@ const ChatPage = () => {
 
   // ─── [docs/09 A-2+A-3] 매턴 실시간 씬 일러 (백엔드 플래그 on 방에서만 데이터 존재) ───
   // 씬이 하나도 없는 방은 sceneStage.hasAnyScene=false → 무대 렌더 분기가 null → 회귀 제로
-  const sceneStage = useSceneIllustrations(roomId);
+  // [채팅 무대 7단계] 무대에서는 그림이 완성돼도 스스로 덮지 않는다 — 작업 카드를 눌러야 열린다(결정 O ③).
+  const sceneStage = useSceneIllustrations(roomId, { autoReveal: !stageUi });
+  const [sceneOrigin, setSceneOrigin] = useState(null); // 작업 카드 썸네일 자리(커지며 열리는 출발점)
+  const clearSceneOrigin = useCallback(() => setSceneOrigin(null), []);
 
   // [2026-08-07 씬당 1회 + 리플레이 E5] 새 턴 시작(유저 발화·이벤트·지켜보기·시간넘기기·디렉터 응답) →
   // 씬 재요청 잠금 해제 + 리플레이 자동 이탈(라이브 우선). 단일 심 — 전송 지점 개별 배선 불요.
@@ -2690,7 +2694,21 @@ const ChatPage = () => {
             씬이 없는 방(백엔드 플래그 off/기존 방)은 null 렌더로 기존 무대 그대로.
             속마음 버블·HUD·DialogueBox(z-20)는 이 레이어 위에서 그대로 동작.
             [리플레이] 리플레이 중엔 언마운트 — 스탠딩 재현이 주인공(일러는 마커 썸네일로 점프). */}
-        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} belowBar={stageUi} />}
+        {!replay.isReplaying && !stageUi && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} />}
+        {!replay.isReplaying && stageUi && (
+          <>
+            <SceneLayer stage={sceneStage} mobile={isMobile} origin={sceneOrigin} onOriginUsed={clearSceneOrigin} />
+            <SceneDock
+              stage={sceneStage}
+              mobile={isMobile}
+              onOpen={(rect) => {
+                setSceneOrigin(rect);
+                if (rect) sceneStage.goLatest();
+                sceneStage.show();
+              }}
+            />
+          </>
+        )}
 
         {/* [Phase 5.5-IT] 속마음 말풍선 — CharacterDisplay 위에 오버레이 */}
         <ThoughtBubbleComp
@@ -2873,6 +2891,16 @@ const ChatPage = () => {
       <SceneReplayOverlay replay={replay} portrait={isMobile} />
 
       {introStep === 'none' && <DialogueComp
+        sceneDraw={stageUi && sceneStage.featureEnabled && !showEndingCredits && !replay.isReplaying ? {
+          cost: sceneStage.energyCost,
+          busy: sceneStage.requesting || sceneStage.generating,
+          drawn: !!sceneStage.alreadyDrawn,
+          disabled: isTyping,
+          onRequest: async () => {
+            const result = await sceneStage.request();
+            if (result.ok) setEnergy((prev) => Math.max(0, prev - sceneStage.energyCost));
+          },
+        } : null}
         lastUserText={stageLastUserText}
         nameColor={specOf(replayView ? replayView.emotion : displayedEmotion).color}
         statusLabel={statusKo(roomInfo?.statusLevel || "STRANGER")}
@@ -4047,7 +4075,7 @@ const ChatPage = () => {
       <SceneRequestButton
         stage={sceneStage}
         // [리뷰픽스] 리플레이 중 숨김 — 과거 씬을 보며 누르면 '현재' 장면이 과금 렌더되는 오동작 차단
-        visible={!showEndingCredits && !isTyping && !replay.isReplaying}
+        visible={!stageUi && !showEndingCredits && !isTyping && !replay.isReplaying}
         onRequested={(cost) => setEnergy((prev) => Math.max(0, prev - cost))}
       />
 

@@ -33,8 +33,9 @@ export default function JobCard({ status = "working", title, detail, thumbUrl, p
     >
       <span
         className="relative flex-none w-16 h-10 rounded-[9px] overflow-hidden bg-stage-surface2 bg-cover bg-center grid place-items-center"
-        style={thumbUrl ? { backgroundImage: `url(${thumbUrl})` } : undefined}
+        style={thumbUrl ? { backgroundImage: `url("${thumbUrl}")` } : undefined}
         aria-hidden="true"
+        data-thumb=""
       >
         {failed ? <AlertCircle size={18} className="text-stage-danger" /> : null}
         {status === "working" && !reduce ? (

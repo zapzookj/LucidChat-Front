@@ -6,6 +6,7 @@ import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../compone
 import CharacterDisplay from "../components/CharacterDisplay";
 import { TopBar, MenuSheet } from "../components/stage/system";
 import { StageDialogue, ThoughtBubble } from "../components/stage/dialogue";
+import { SceneDock, SceneLayer } from "../components/stage/scene";
 import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony, HeroinePanel, heroineHex } from "../components/stage/panels";
 
 // 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
@@ -100,6 +101,62 @@ function DialogueDemo() {
 }
 
 /** 3단계 — 상단 바와 메뉴. 실제 화면은 페이지의 상태·핸들러를 넘긴다. 여기서는 가짜 값으로 돌린다. */
+/** 7단계 — 씬 일러. useSceneIllustrations가 내는 값을 흉내 낸다(서버를 부르지 않는다). */
+const demoArt = (c1, c2) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 768"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="1344" height="768" fill="url(#g)"/><circle cx="980" cy="240" r="120" fill="#fff" opacity=".35"/><rect y="560" width="1344" height="208" fill="#000" opacity=".25"/></svg>`)}`;
+const DEMO_ART = [demoArt("#f4a7b9", "#4b5a9a"), demoArt("#7fd1c8", "#2a2f55")];
+function SceneDemo() {
+  const [mobile, setMobile] = useState(false);
+  const [scenes, setScenes] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [view, setView] = useState(null);
+  const [drawn, setDrawn] = useState(false);
+  const [energy, setEnergy] = useState(12);
+  const [origin, setOrigin] = useState(null);
+  const [fail, setFail] = useState(false);
+  const total = scenes.length;
+  const index = view == null ? Math.max(0, total - 1) : view;
+  const stage = {
+    hasAnyScene: total > 0 || busy, active: total > 0, visible, imageUrl: scenes[index] || null, index, total,
+    canPrev: index > 0, canNext: index < total - 1,
+    goPrev: () => setView(Math.max(0, index - 1)), goNext: () => setView(index + 1 >= total - 1 ? null : index + 1), goLatest: () => setView(null),
+    isViewingPast: view != null && view < total - 1, generating: busy, requesting: false, failed, requestError: null,
+    show: () => setVisible(true), hide: () => setVisible(false), historyScenes: scenes.map((u, i) => ({ id: i, imageUrl: u })),
+  };
+  const request = () => {
+    setBusy(true); setFailed(false); setDrawn(true); setEnergy((e) => Math.max(5, e - 5));
+    setTimeout(() => {
+      setBusy(false);
+      if (fail) { setFailed(true); setEnergy((e) => e + 5); } else setScenes((s) => [...s, DEMO_ART[s.length % 2]]);
+    }, 3200);
+  };
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">씬 일러 (7단계)</h2>
+      <div className="flex flex-wrap gap-2" data-testid="scene-demo">
+        <Chip selected={mobile} onClick={() => setMobile((v) => !v)}>모바일 폭</Chip>
+        <Chip selected={fail} onClick={() => setFail((v) => !v)}>다음은 실패</Chip>
+        <Chip onClick={() => setDrawn(false)}>새 턴</Chip>
+        <Chip selected={energy < 5} onClick={() => setEnergy((e) => (e < 5 ? 12 : 3))}>에너지 3</Chip>
+        <Chip onClick={() => { setScenes([]); setVisible(false); setView(null); setDrawn(false); setFailed(false); }}>처음으로</Chip>
+      </div>
+      <div data-testid="scene-stage" className="relative mx-auto overflow-hidden rounded-st-2 border border-stage-line" style={{ height: 640, width: mobile ? 375 : "100%", background: "linear-gradient(180deg,#3d4470,#8a6f9a 60%,#c99a8a)" }}>
+        <div className="absolute inset-0 flex items-end justify-center">
+          <CastSlot source={{ kind: "png", url: SPRITE("NEUTRAL") }} alt="아이리" className="h-[92%]" />
+        </div>
+        <SceneLayer stage={stage} mobile={mobile} origin={origin} onOriginUsed={() => setOrigin(null)} />
+        <SceneDock stage={stage} mobile={mobile} onOpen={(rect) => { setOrigin(rect); if (rect) setView(null); setVisible(true); }} />
+        <StageDialogue
+          mobile={mobile} characterName="아이리" nickname="종원" scene={DEMO_SCENES[0]} isTyping={false} onSend={() => {}} energy={energy}
+          hasNextScene={false} emotion="NEUTRAL" onOpenStatusPanel={() => {}} onOpenStore={() => setEnergy(30)} statusLabel="지인"
+          sceneDraw={{ cost: 5, busy, drawn, disabled: false, onRequest: request }}
+        />
+      </div>
+    </section>
+  );
+}
+
 /** 6단계 — 스토리 무대. 선택지 · 행동 칩 · 사건 뒤 차례 · 인물 카드. 값은 전부 예시다. */
 const DEMO_HEROINES = [
   { characterId: 1, name: "아이리", profileImageUrl: SPRITE("NEUTRAL"), dynamicRelationTag: "조심스러운 호기심", statAffection: 36, statIntimacy: 22 },
@@ -444,6 +501,7 @@ export default function StagePreview() {
           </div>
         </section>
 
+        <SceneDemo />
         <StoryDemo />
         <PanelsDemo />
         <DialogueDemo />

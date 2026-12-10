@@ -45,7 +45,11 @@ function isMinorEmotionShift(from, to) {
 // 튜닝 포인트: "새로고침하면 씬이 자꾸 접힌다"가 보고되면 값을 키운다.
 export const RESTORE_RECENT_LOG_WINDOW = 5;
 
-export default function useSceneIllustrations(roomId) {
+export default function useSceneIllustrations(roomId, { autoReveal = true } = {}) {
+  // [채팅 무대 7단계] autoReveal=false: 그림이 완성돼도 스스로 무대를 덮지 않는다(작업 카드를 눌러야 열린다).
+  //   기본값(true)은 종전 동작 그대로다.
+  const autoRevealRef = useRef(autoReveal);
+  autoRevealRef.current = autoReveal;
   // { id, turnIndex, status, imageUrl } — 항상 id 오름차순 유지
   const [scenes, setScenes] = useState([]);
   // null = 최신 추적 모드, number = displayable 배열 기준 열람 인덱스
@@ -152,8 +156,10 @@ export default function useSceneIllustrations(roomId) {
     pendingRestoreRef.current = null;
     const { lastTurnIndex } = pending;
     const isRecent = lastTurnIndex == null || lastTurnIndex >= logTotal - RESTORE_RECENT_LOG_WINDOW;
-    setVisible(isRecent);
-    setDismissReason(isRecent ? null : "STALE");
+    // [채팅 무대 7단계] autoReveal=false면 다시 들어왔을 때도 스스로 덮지 않는다 — "그림 보기" 알약으로 남긴다.
+    const reveal = isRecent && autoRevealRef.current;
+    setVisible(reveal);
+    setDismissReason(reveal ? null : "STALE");
   }, []);
 
   // 방 입장 시 씬 히스토리 1회 복원
@@ -262,9 +268,14 @@ export default function useSceneIllustrations(roomId) {
       register(res.data); // upsert + 최신 복귀 + 폴링 시작
       // [씬당 1회] 이 턴은 소비됨 — 새 대화 턴(notifyNewTurn)까지 재요청 차단
       setAlreadyDrawn(true);
-      // [Scene-Polish B] 수동 요청 = 명시적 의사 — 숨김 상태였어도 무대 복귀 (홀드 일러 + 생성중 칩)
-      setVisible(true);
-      setDismissReason(null);
+      if (autoRevealRef.current) {
+        // [Scene-Polish B] 수동 요청 = 명시적 의사 — 숨김 상태였어도 무대 복귀 (홀드 일러 + 생성중 칩)
+        setVisible(true);
+        setDismissReason(null);
+      } else if (totalDisplayableRef.current <= 0) {
+        // 첫 그림: 표시 상태가 켜진 채로 두면 완성되는 순간 무대를 덮는다 — 닫아 두고 카드로 알린다.
+        setVisible(false);
+      }
       return { ok: true };
     } catch (e) {
       if (roomIdRef.current !== requestedRoomId) return { ok: false };
@@ -437,7 +448,7 @@ export default function useSceneIllustrations(roomId) {
   // [Scene-Polish D] 재입장 복원 배치는 prevTotalRef 시드(복원 effect 참조)로 여기서 발화하지 않는다
   // — 복원 표시 여부는 오직 K-윈도우 판정(resolveRestoreVisibility)이 결정.
   useEffect(() => {
-    if (total > prevTotalRef.current) {
+    if (total > prevTotalRef.current && autoRevealRef.current) {
       setVisible(true);
       setDismissReason(null);
     }

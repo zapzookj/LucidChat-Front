@@ -15,6 +15,7 @@ import { DUR, EASE, STAGGER, TRANSITION, pressable, useStageMotion } from "../mo
  *   무엇을 부르는지는 운영과 같다: onAction("NEXT_SCENE" | "TIME_ADVANCE" | "MOVE").
  *   에너지가 모자라도 누를 수 있다(운영과 같다 — 장소 이동은 창만 열고, 나머지는 서버가 모자람을 알려 준다).
  *   선택지를 고른 직후에는 잠긴다(고른 말이 나가기 전에 다른 요청이 끼어들지 않게).
+ * - extra: 행동 칩 줄 끝에 붙는 것(이 장면 그리기). 줄을 하나 더 만들지 않으려고 여기에 받는다.
  * - turnCue: 사건 장면 뒤 "이제 당신 차례"임을 알리는 한 줄.
  *
  * 고른 선택지는 체크로 바뀌고 나머지는 흐려진 뒤(DUR.quick) 보내진다. 모션 줄이기에서는 바로 보낸다.
@@ -25,7 +26,7 @@ const ACTIONS = [
   { type: "MOVE", label: "장소 이동", icon: MapPin },
 ];
 
-export default function StoryChoices({ options = [], onSelect, actions = false, onAction, disabled = false, actionsDisabled = false, turnCue = false }) {
+export default function StoryChoices({ options = [], onSelect, actions = false, onAction, disabled = false, actionsDisabled = false, turnCue = false, extra = null }) {
   const { reduce } = useStageMotion();
   const sig = options.join("\u0001");
   const [st, setSt] = useState({ sig, picked: -1, folded: false });
@@ -47,7 +48,7 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
     timer.current = setTimeout(() => onSelect?.(opt), DUR.quick * 1000);
   };
 
-  if (options.length === 0 && !actions && !turnCue) return null;
+  if (options.length === 0 && !actions && !turnCue && !extra) return null;
 
   return (
     <div data-stage="story-choices" className="space-y-2">
@@ -117,9 +118,9 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
         </div>
       ) : null}
 
-      {actions ? (
+      {actions || extra ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="이야기 진행">
-          {ACTIONS.map(({ type, label, icon: Icon }) => (
+          {(actions ? ACTIONS : []).map(({ type, label, icon: Icon }) => (
             <motion.button
               key={type}
               type="button"
@@ -132,6 +133,7 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
               {label}
             </motion.button>
           ))}
+          {extra}
         </div>
       ) : null}
     </div>

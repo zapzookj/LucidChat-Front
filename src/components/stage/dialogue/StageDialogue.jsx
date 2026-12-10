@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
-import { ChevronDown, ChevronRight, HelpCircle, Rocket, Send, ShoppingBag, Sparkles } from "lucide-react";
+import { Brush, ChevronDown, ChevronRight, HelpCircle, Rocket, Send, ShoppingBag, Sparkles } from "lucide-react";
 import { sanitizeScene } from "../../../utils/dialogueSanitizer";
 import { sfx } from "../../../utils/sfx";
 import { derivePulse, deltaSumOfChanges } from "../../../utils/relationNarrative";
 import { scenePresentationKey } from "../../../utils/ttsScene";
 import { VoiceListenButton } from "../../VoiceControls";
 import { DUR, EASE, LOOP, SPRING, TRANSITION, TYPE_MS, pressable, useStageMotion } from "../motion";
-import { Button, Notice } from "../ui";
+import { Button, Chip, Notice } from "../ui";
 import GainLane from "./GainLane";
 import useTypedText from "./useTypedText";
 import StoryChoices from "./StoryChoices";
@@ -48,6 +48,7 @@ export default function StageDialogue({
   isSubscriber = false,
   chatMode = "SANDBOX",
   onOpenStore,
+  sceneDraw = null, // 이 장면 그리기: { cost, busy, drawn, disabled, onRequest } 또는 null(기능 꺼짐 · 숨김)
   emotion = null,
   pulse: pulseProp = null,
   isSecretMode = false,
@@ -93,6 +94,20 @@ export default function StageDialogue({
   const storyLike = chatMode === "STORY" || chatMode === "SANDBOX";
   const isNpc = speakerIsNpc ?? (!!speaker && speaker !== characterName);
   const speakerName = speaker || characterName;
+  // 이 장면 그리기. 그리는 중 · 이미 그림 · 에너지 모자람이면 눌리지 않고, 왜인지는 글자로 말한다.
+  const drawShort = !!sceneDraw && !sceneDraw.busy && !sceneDraw.drawn && energy < (sceneDraw.cost ?? 0);
+  const drawChip = sceneDraw ? (
+    <Chip
+      icon={Brush}
+      data-stage="scene-draw"
+      cost={sceneDraw.busy || sceneDraw.drawn ? undefined : `에너지 ${sceneDraw.cost}`}
+      disabled={!!sceneDraw.busy || !!sceneDraw.drawn || !!sceneDraw.disabled || drawShort}
+      onClick={sceneDraw.onRequest || (() => {})}
+      title={drawShort ? "에너지가 모자라요" : undefined}
+    >
+      {sceneDraw.busy ? "그리는 중…" : sceneDraw.drawn ? "이 장면은 그렸어요" : "이 장면 그리기"}
+    </Chip>
+  ) : null;
   const showTabs = storyLike && thoughtUnlocked && !!innerThought && !isEvent;
 
   // 새 장면이 오면 대사 탭으로 돌아간다
@@ -340,6 +355,9 @@ export default function StageDialogue({
           ) : null}
         </div>
 
+        {/* 이 장면 그리기 — 자유 채팅은 입력창 위 한 줄, 스토리는 행동 칩 줄 끝 */}
+        {showComposer && sceneDraw && !storyV2Mode ? <div className="flex flex-wrap gap-2">{drawChip}</div> : null}
+
         {/* 스토리 — 선택지 · 행동 칩 */}
         {/* 글이 다 찍힌 뒤에 뜬다 — 읽기 전에 고르라고 내밀지 않는다 */}
         {showComposer && storyV2Mode && line.done ? (
@@ -351,6 +369,7 @@ export default function StageDialogue({
             disabled={isTyping || blocked}
             actionsDisabled={isTyping}
             turnCue={isEvent}
+            extra={drawChip}
           />
         ) : null}
 
