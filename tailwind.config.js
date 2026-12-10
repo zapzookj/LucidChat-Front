@@ -56,7 +56,35 @@ export default {
         "lb-card":  ["16px",  { lineHeight: "1.5" }],
         "lb-meta":  ["13px",  { lineHeight: "1.65" }],
         "lb-badge": ["12px",  { lineHeight: "1.4" }],
+        // [채팅 무대 0단계] 정본: aichat docs/70 E-1 · 목업 70_assets/chat_stage_mockup_r2.html
+        //   12px 미만 금지. st-meta(12.5)는 stage-tx2를 쓸 수 있는 최소 크기다.
+        "st-line":  ["17px",   { lineHeight: "1.6",  fontWeight: "600" }],
+        "st-name":  ["15.5px", { lineHeight: "1.3",  fontWeight: "700" }],
+        "st-narr":  ["14.5px", { lineHeight: "1.6" }],
+        "st-ui":    ["14px",   { lineHeight: "1.5" }],
+        "st-chip":  ["13.5px", { lineHeight: "1.3",  fontWeight: "600" }],
+        "st-meta":  ["12.5px", { lineHeight: "1.5" }],
+        "st-title": ["17px",   { lineHeight: "1.35", fontWeight: "800" }],
       },
+      // [채팅 무대 0단계] 층 순서는 숫자를 직접 쓰지 않고 이름으로 고정한다 (docs/70 E-1).
+      zIndex: {
+        "st-backdrop": "0",
+        "st-cast": "1",
+        "st-direction": "2",
+        "st-scrim": "3",
+        "st-dialogue": "5",
+        "st-system": "6",
+        "st-veil": "8",
+        "st-sheet": "9",
+        "st-show": "12",
+      },
+      borderRadius: {
+        "st-1": "12px",
+        "st-2": "16px",
+        "st-3": "22px",
+      },
+      minHeight: { "st-tap": "44px" },
+      minWidth: { "st-tap": "44px" },
       colors: {
         lobby: {
           bg: "#141827",
@@ -71,6 +99,23 @@ export default {
           normal: "#60a5fa",
           hard: "#fb923c",
           extreme: "#f87171",
+        },
+        // [채팅 무대 0단계] 로비 팔레트를 뿌리로 쓴다. 그림 위라 면을 줄이고 먹색 스크림을 쓴다.
+        stage: {
+          ink: "#0c0f1a",
+          surface: "#1b2134",
+          surface2: "#262d45",
+          line: "rgba(210,195,250,0.16)",
+          "line-strong": "rgba(210,195,250,0.34)",
+          tx0: "#f5f3fc",
+          tx1: "#c3c6d6",
+          tx2: "#9aa0b8",
+          accent: "#d2c3fa",
+          "accent-ink": "#231d38",
+          teal: "#9cced4",
+          warn: "#e6c48d",
+          danger: "#f2a3ad",
+          thought: "#c9a6ff",
         },
         mode: {
           story: {

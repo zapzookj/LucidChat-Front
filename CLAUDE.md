@@ -28,6 +28,17 @@
   ChatPage/ChatPageV2 인트로 페이드 게이트, 사운드 정책(BGM 옵트인 · 호버/클릭 SFX 금지 ·
   결정적 순간만 `sfx.chime`).
 
+## 채팅 무대 정본 (2026-12-10 착수 — 종원 승인)
+
+- 설계·결정 정본: `aichat` 저장소 `docs/70_Chat_Stage_Redesign_2026-12-10.md`(구현 계획은 M절),
+  화면 정본은 `docs/70_assets/chat_stage_mockup_r2.html`, 결정은 `docs/19_assets/decisions_confirmed.md` O절.
+- 토큰: `stage.*` 색 · `st-*` 글자 크기 · `z-st-*` 층 순서(tailwind.config.js). 12px 미만 글자 금지, 터치 44px.
+- 기본 부품은 `src/components/stage/ui`(Button · IconButton · Chip · Notice · JobCard · Overlay)만 쓴다.
+- **모션 값은 `src/components/stage/motion.js`만 쓴다.** 길이·이징·스프링 숫자를 컴포넌트에 직접 적지 않는다.
+  아래 "framer-motion은 절제" 항목은 로비 규약이다. 채팅 무대는 종원 지시("게임답게 다소 화려하고 풍성하게")로
+  방향이 다르고, 자리별 모션은 `docs/70_assets/transition_matrix.md`의 후보 A를 따른다.
+- 미리보기: `/__design/stage`(DEV 전용).
+
 ## 스타일 규약
 
 - Tailwind 단일 체계(tailwind.config.js의 `lobby.*` 색·`lb-*` 타입 토큰 사용). 인라인 style은

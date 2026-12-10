@@ -30,6 +30,7 @@ const DesignReviewPage = import.meta.env.DEV ? lazy(() => import("./dev/DesignRe
 const ChatDesignPreview = import.meta.env.DEV ? lazy(() => import("./dev/ChatDesignPreview")) : null;
 const TtsPreview = import.meta.env.DEV ? lazy(() => import("./dev/TtsPreview")) : null;
 const SecondaryDesignPreview = import.meta.env.DEV ? lazy(() => import("./dev/SecondaryDesignPreview")) : null;
+const StagePreview = import.meta.env.DEV ? lazy(() => import("./dev/StagePreview")) : null;
 
 /**
  * 보호 라우트 — 비로그인 시 /login으로 보내되, 원래 목적지를 저장해
@@ -71,6 +72,7 @@ function App() {
           {import.meta.env.DEV && <Route path="/__design/chat" element={<Suspense fallback={null}><ChatDesignPreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/tts" element={<Suspense fallback={null}><TtsPreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/secondary" element={<Suspense fallback={null}><SecondaryDesignPreview /></Suspense>} />}
+          {import.meta.env.DEV && <Route path="/__design/stage" element={<Suspense fallback={null}><StagePreview /></Suspense>} />}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/oauth2/success" element={<OAuthSuccessPage />} />
           {/* [C-1.5 / D-30] 성인인증 팝업 콜백 브리지.
