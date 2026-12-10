@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "rea
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 import CharacterDisplay from "../components/CharacterDisplay";
+import { isStageEnabled } from "../components/stage/flags";
 import HelpButton from "../components/HelpButton";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
@@ -3581,6 +3582,7 @@ const ChatPage = () => {
             ? !!replayView.npcSpeaker
             : (currentSpeaker !== null && currentSpeaker === npcSpeaker)}
           portrait={isMobile}
+          stageFx={isStageEnabled()}
         />
 
         {/* [2026-07-31 에픽 B] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩을 덮는다.

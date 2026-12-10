@@ -22,6 +22,9 @@ export const DUR = Object.freeze({
   hold: 1.25, // 관계 변화 칩이 머무는 시간
 });
 
+/** 끝없이 도는 것의 한 바퀴 길이(초). 모션 줄이기에서는 돌리지 않는다. */
+export const LOOP = Object.freeze({ breath: 5.2 });
+
 /** 이징 (cubic-bezier 배열 — framer-motion transition.ease에 그대로 넣는다). */
 export const EASE = Object.freeze({
   standard: [0.2, 0.7, 0.2, 1],

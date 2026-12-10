@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "rea
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 import CharacterDisplay from "../components/CharacterDisplay";
+import { isStageEnabled } from "../components/stage/flags";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
 import AudioEngine from "../components/AudioEngine";
@@ -2642,6 +2643,7 @@ const ChatPage = () => {
             ? !!replayView.npcSpeaker
             : (currentSpeaker !== null && currentSpeaker !== roomInfo?.characterName)}
           portrait={isMobile}
+          stageFx={isStageEnabled()}
         />
 
         {/* [docs/09 A-2+A-3] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩 무대를 덮고,

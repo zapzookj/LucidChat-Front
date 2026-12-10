@@ -2,6 +2,74 @@ import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Menu, History, Image as ImageIcon, Volume2, Send, RotateCcw } from "lucide-react";
 import { Button, IconButton, Chip, Notice, JobCard, Overlay } from "../components/stage/ui";
+import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../components/stage/cast";
+import CharacterDisplay from "../components/CharacterDisplay";
+
+// 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
+const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${emo.toLowerCase()}.png`;
+// 움직이는 일러는 저장소에 넣지 않는다. aichat poc/standing/noa/loop 의 *_st.mp4 · *_poster.png 를
+// public/__dev/noa/ 에 복사해 두면 보인다(없으면 포스터도 영상도 뜨지 않는다).
+const NOA = ["NEUTRAL", "THINKING", "JOY", "TROUBLED", "GUIDE"];
+const NOA_FAMILY = { NEUTRAL: "NEUTRAL", THINKING: "DUMBFOUNDED", JOY: "JOY", TROUBLED: "SAD", GUIDE: "RELAX" };
+
+/** 운영 채팅 화면이 쓰는 CharacterDisplay에 플래그(stageFx)를 켰을 때 — 자리·크기가 종전과 같은지 본다. */
+function WiredDemo() {
+  const [fx, setFx] = useState(true);
+  const [portrait, setPortrait] = useState(false);
+  const [emo, setEmo] = useState("NEUTRAL");
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">채팅 화면 연결 (CharacterDisplay · ?stage=1)</h2>
+      <div className="flex flex-wrap gap-2">
+        <Chip selected={fx} onClick={() => setFx(true)}>새 연출</Chip>
+        <Chip selected={!fx} onClick={() => setFx(false)}>종전</Chip>
+        <Chip selected={portrait} onClick={() => setPortrait((v) => !v)}>모바일 자르기</Chip>
+        {["NEUTRAL", "JOY", "SAD", "SULKING", "PANIC"].map((e) => (
+          <Chip key={e} selected={emo === e} onClick={() => setEmo(e)}>{e}</Chip>
+        ))}
+      </div>
+      <div className="relative h-[620px] overflow-hidden rounded-st-3 border border-stage-line" data-testid="wired-stage"
+        style={{ backgroundImage: "linear-gradient(180deg,#39406b,#7a6a92 60%,#c9a08f)" }}>
+        <CharacterDisplay emotion={emo} outfit="MAID" characterSlug="airi" defaultOutfit="MAID"
+          defaultImageUrl="https://assets.lucid-chat.com/characters/airi/maid_neutral.png" portrait={portrait} stageFx={fx} />
+      </div>
+    </section>
+  );
+}
+
+function CastDemo() {
+  const [kind, setKind] = useState("png");
+  const [emo, setEmo] = useState("NEUTRAL");
+  const [noa, setNoa] = useState("NEUTRAL");
+  const video = kind === "alphaVideo";
+  const perf = useEmotionPerformance({ emotion: video ? NOA_FAMILY[noa] : emo, mode: video ? "light" : "full" });
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">캐릭터 슬롯 · 감정 연출</h2>
+      <div className="flex flex-wrap gap-2">
+        <Chip selected={!video} onClick={() => setKind("png")}>그림 스탠딩</Chip>
+        <Chip selected={video} onClick={() => setKind("alphaVideo")}>움직이는 일러</Chip>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(video ? NOA : EMOTIONS).map((e) => (
+          <Chip key={e} selected={(video ? noa : emo) === e} onClick={() => (video ? setNoa(e) : setEmo(e))}>{e}</Chip>
+        ))}
+      </div>
+      <div className="relative h-[560px] overflow-hidden rounded-st-3 border border-stage-line flex items-end justify-center"
+        style={{ backgroundImage: "linear-gradient(180deg,#39406b,#7a6a92 60%,#c9a08f)" }} data-testid="cast-stage">
+        <StageTint perf={perf} />
+        {video ? (
+          <CastSlot key="v" source={{ kind: "alphaVideo", url: `/__dev/noa/${noa}_st.mp4`, poster: `/__dev/noa/${noa}_poster.png` }} alt={`노아 ${noa}`} perf={perf} aspect={720 / 964} className="h-[96%]" />
+        ) : (
+          <CastSlot key="p" source={{ kind: "png", url: SPRITE(emo), fallbacks: [SPRITE("NEUTRAL")] }} alt={`아이리 ${emo}`} perf={perf} className="h-[112%] translate-y-[8%]" />
+        )}
+        <p className="absolute left-3 bottom-3 px-3 py-1.5 rounded-full bg-stage-ink/70 text-st-meta" style={{ boxShadow: `inset 3px 0 0 ${perf.color}` }}>
+          이름표 감정색 · {perf.beat}번째
+        </p>
+      </div>
+    </section>
+  );
+}
 
 /**
  * [채팅 무대 0단계] 개발용 미리보기 — /__design/stage (DEV 전용).
@@ -118,6 +186,9 @@ export default function StagePreview() {
             />
           </div>
         </section>
+
+        <CastDemo />
+        <WiredDemo />
 
         <section className="space-y-3">
           <h2 className="text-st-name">오버레이</h2>
