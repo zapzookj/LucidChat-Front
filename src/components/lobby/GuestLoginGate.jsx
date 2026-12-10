@@ -13,7 +13,8 @@ import "../../styles/aurora-secondary.css";
  * 사운드 정책: 클릭 SFX 없음(결정적 순간 아님).
  *
  * Props(계약 불변):
- *   gate    — { action, title?, message? } | null. action은 postLogin 액션 형태.
+ *   gate    — { action, title?, message?, hero?, bullets? } | null. action은 postLogin 액션 형태.
+ *             hero(ReactNode)·bullets(string[])는 선택 — 도우미 변형(docs/69 S9)이 쓴다. 없으면 기존 그대로.
  *   onClose — 닫기(둘러보기 계속)
  */
 export default function GuestLoginGate({ gate, onClose }) {
@@ -54,20 +55,31 @@ export default function GuestLoginGate({ gate, onClose }) {
       >
         <button
           onClick={onClose}
-          className="absolute top-3 right-3 w-11 h-11 rounded-full flex items-center justify-center text-lobby-tx2 hover:bg-white/5 hover:text-white transition-colors"
+          className="absolute top-3 right-3 z-10 w-11 h-11 rounded-full flex items-center justify-center text-lobby-tx2 hover:bg-white/5 hover:text-white transition-colors"
           aria-label="닫기"
         >
           <X size={16} />
         </button>
 
         <div className="mb-4 pt-1">
-          <span className="flex items-center justify-center w-14 h-14 mb-6 rounded-[20px] border border-lobby-accent/20 bg-gradient-to-br from-lobby-accent/15 to-lobby-teal/10">
-            <Sparkles size={23} strokeWidth={1.5} className="text-lobby-accent" />
-          </span>
+          {gate.hero ? (
+            <div className="-mx-7 -mt-8 mb-5 sm:-mx-8 sm:-mt-9" aria-hidden="true">{gate.hero}</div>
+          ) : (
+            <span className="flex items-center justify-center w-14 h-14 mb-6 rounded-[20px] border border-lobby-accent/20 bg-gradient-to-br from-lobby-accent/15 to-lobby-teal/10">
+              <Sparkles size={23} strokeWidth={1.5} className="text-lobby-accent" />
+            </span>
+          )}
           <h3 id="guest-gate-title" className="break-keep text-[23px] leading-snug font-semibold text-lobby-tx0 tracking-tight">{title}</h3>
         </div>
 
-        <p id="guest-gate-message" className="break-keep text-sm text-lobby-tx1 leading-[1.8] mb-7">{message}</p>
+        <p id="guest-gate-message" className={`break-keep text-sm text-lobby-tx1 leading-[1.8] ${gate.bullets?.length ? "mb-3" : "mb-7"}`}>{message}</p>
+        {gate.bullets?.length > 0 && (
+          <ul className="mb-7 space-y-1 text-[13px] text-lobby-tx1">
+            {gate.bullets.map((b) => (
+              <li key={b} className="flex gap-1.5"><span className="text-lobby-accent" aria-hidden="true">✦</span>{b}</li>
+            ))}
+          </ul>
+        )}
 
         <button
           onClick={handleLogin}

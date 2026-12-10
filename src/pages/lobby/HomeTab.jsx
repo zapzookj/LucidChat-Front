@@ -2,12 +2,9 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import api from "../../api/axios";
 import { fetchMyTheaterSessions, fetchWorlds as fetchTheaterWorlds } from "../../api/TheaterLobbyApi";
-import CharacterProfileView from "../../components/CharacterProfileView";
 import LobbyFeature from "../../components/lobby/LobbyFeature";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
-import { sfx } from "../../utils/sfx";
-import { josaWaGwa } from "../../utils/josa";
 import { getPrefGender, hasAnsweredPref, sortByPreference } from "../../utils/preference";
 import { formatRelativeTime } from "./lobbyShared";
 import {
@@ -54,7 +51,9 @@ const firstMood = (w) => {
 
 export default function HomeTab() {
   const navigate = useNavigate();
-  const { guest, user, userInfo, requireLogin, enterRoom } = useOutletContext();
+  // [docs/69] 프로필 오버레이·대화 시작은 셸로 끌어올렸다(도우미 OPEN_PROFILE·도크 숨김 판정 공용).
+  //   동작은 그대로 — 게스트 게이트 제목의 이름은 여는 순간 피드에서 찾아 넘긴다.
+  const { guest, user, userInfo, enterRoom, openProfile } = useOutletContext();
   const nickname = userInfo?.nickname ?? user?.nickname ?? "";
   const reduceMotion = useReducedMotion();
 
@@ -63,8 +62,6 @@ export default function HomeTab() {
   const [feedError, setFeedError] = useState(null); // null | "rate" | "network"
   const [worlds, setWorlds] = useState(null);       // null=로딩, []=빈·오류(섹션 숨김)
   const [hero, setHero] = useState({ status: "loading", room: null }); // loading|ready|error
-  const [profileCharId, setProfileCharId] = useState(null);
-  const [starting, setStarting] = useState(false);
 
   const fetchFeed = useCallback(() => {
     api.get("/lobby/feed")
@@ -167,30 +164,10 @@ export default function HomeTab() {
     enterRoom(room.chatMode === "STORY" ? `/v2/chat/${room.roomId}` : `/chat/${room.roomId}`);
   };
 
-  // ── 프로필 CTA — 결정적 순간: 대화 시작 (SANDBOX 직행) ──
-  const handleStartChat = async (characterId) => {
+  // ── 카드 → 프로필 오버레이(셸) — 대화 시작(SANDBOX 직행)·게스트 게이트는 셸의 startSandboxChat ──
+  const openCard = (characterId) => {
     const target = (feed || []).find((c) => String(c.characterId) === String(characterId));
-    setProfileCharId(null);
-    if (guest) {
-      const j = target?.name ? josaWaGwa(target.name) : null;
-      requireLogin({
-        action: { type: "startChat", characterId, characterName: target?.name },
-        title: j ? `${target.name}${j}의 첫 만남` : "이 캐릭터와의 첫 만남",
-        message: "이 캐릭터와 대화하려면 로그인이 필요해요. 로그인하면 바로 대화가 시작돼요.",
-      });
-      return;
-    }
-    if (starting) return;
-    setStarting(true);
-    try {
-      const res = await api.post("/lobby/rooms", { characterId, chatMode: "SANDBOX" });
-      localStorage.setItem("roomId", res.data.roomId);
-      sfx.chime?.();
-      enterRoom(`/chat/${res.data.roomId}`);
-    } catch (e) {
-      alert(e.response?.data?.message || "입장에 실패했습니다.");
-      setStarting(false);
-    }
+    openProfile(characterId, { name: target?.name });
   };
 
   return (
@@ -201,7 +178,7 @@ export default function HomeTab() {
       </div>}
       {!guest && hero.status === "loading" && <SkeletonBanner />}
       {!guest && hero.status === "ready" && hero.room && <ContinueBanner room={hero.room} onContinue={handleContinue} />}
-      <LobbyFeature items={featuredItems} onSelect={setProfileCharId} guest={guest} />
+      <LobbyFeature items={featuredItems} onSelect={openCard} guest={guest} />
       {!guest && hero.status === "ready" && !hero.room && <div className="aurora-continue">
         <Sparkles size={24} className="flex-none text-lobby-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1"><p className="text-base font-medium text-lobby-tx0">첫 대화, 누구와 시작할까요?</p><p className="mt-1 text-lb-meta text-lobby-tx1">취향을 고르면 어울리는 캐릭터를 추천해 드려요.</p></div>
@@ -226,7 +203,7 @@ export default function HomeTab() {
           {feed !== null && recommended.length > 0 && (
             <div className={FEED_GRID}>
               {recommended.map((c) => (
-                <CharacterCard key={c.characterId} item={c} onClick={() => setProfileCharId(c.characterId)} />
+                <CharacterCard key={c.characterId} item={c} onClick={() => openCard(c.characterId)} />
               ))}
             </div>
           )}
@@ -261,7 +238,7 @@ export default function HomeTab() {
               >
                 {ugcItems.map((c) => (
                   <div key={c.characterId} className="w-[184px] sm:w-[208px] flex-none snap-start">
-                    <CharacterCard item={c} onClick={() => setProfileCharId(c.characterId)} />
+                    <CharacterCard item={c} onClick={() => openCard(c.characterId)} />
                   </div>
                 ))}
               </div>
@@ -311,14 +288,7 @@ export default function HomeTab() {
       )}
 
       <footer className="aurora-lobby-footer"><span className="tracking-[.12em]">LUCID CHAT</span><span>당신만의 이야기가 시작되는 곳</span></footer>
-      {/* ═══ 프로필 오버레이 → 대화 시작 ═══ */}
-      <CharacterProfileView
-        characterId={profileCharId}
-        variant="card"
-        open={Boolean(profileCharId)}
-        onClose={() => setProfileCharId(null)}
-        onStartChat={handleStartChat}
-      />
+      {/* 프로필 오버레이 → 대화 시작은 LobbyShell이 그린다(docs/69 상태 끌어올리기) */}
     </LobbyContainer>
   );
 }

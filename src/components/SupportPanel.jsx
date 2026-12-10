@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, LifeBuoy, HelpCircle, MessageSquarePlus, Inbox, Bell,
-  Search, ChevronDown, ChevronLeft, Send, MessageCircle, Bug, Lightbulb, HelpCircle as HelpIcon,
+  Search, ChevronDown, ChevronLeft, Send, MessageCircle, Bug, Lightbulb, HelpCircle as HelpIcon, Sparkles,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { sfx } from "../utils/sfx";
@@ -46,7 +46,7 @@ const StatusChip = ({ status }) => {
 // ─────────────────────────────────────────────
 //  QnA (FAQ) 탭
 // ─────────────────────────────────────────────
-function QnaTab() {
+function QnaTab({ onAskHelper }) {
   const [faq, setFaq] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -75,6 +75,18 @@ function QnaTab() {
 
   return (
     <div>
+      {/* [docs/69 D-4 공존+연결] 반대 방향 연결 — 로비에서만(도우미가 켜져 있을 때) 보인다 */}
+      {onAskHelper && (
+        <button
+          onClick={onAskHelper}
+          className="w-full mb-3 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-purple-400/20 bg-purple-500/[0.06] hover:bg-purple-500/[0.12] text-left transition-colors"
+        >
+          <span className="text-[13px] text-white/60">찾는 답이 없나요?</span>
+          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-purple-200">
+            <Sparkles size={13} aria-hidden="true" />노아에게 물어보기
+          </span>
+        </button>
+      )}
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={15} />
         <input
@@ -138,10 +150,14 @@ function QnaTab() {
 // ─────────────────────────────────────────────
 //  문의하기 탭
 // ─────────────────────────────────────────────
-function InquiryTab({ onSubmitted }) {
-  const [type, setType] = useState("INQUIRY");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+/**
+ * draft — [docs/69 S5] 도우미가 적어 둔 초안 { body, subject?, type?, hint? } | null.
+ * 채운 채로 열고, 유저가 고쳐서 **직접** 보낸다(도우미가 대신 접수하지 않는다).
+ */
+function InquiryTab({ onSubmitted, draft = null }) {
+  const [type, setType] = useState(draft?.type || "INQUIRY");
+  const [subject, setSubject] = useState(draft?.subject || "");
+  const [body, setBody] = useState(draft?.body || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -199,6 +215,11 @@ function InquiryTab({ onSubmitted }) {
 
       <div>
         <label className="text-[11px] uppercase tracking-widest text-white/40 mb-2 block">내용</label>
+        {draft?.body && (
+          <span className="inline-flex items-center gap-1 mb-2 px-1.5 py-px rounded-md border border-violet-300/35 text-[11px] text-violet-300">
+            <Sparkles size={11} aria-hidden="true" />노아가 적어 둔 초안 — 고쳐서 보내세요
+          </span>
+        )}
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -206,6 +227,9 @@ function InquiryTab({ onSubmitted }) {
           placeholder="자세한 내용을 알려주시면 더 빠르게 도와드릴 수 있어요."
           className="w-full px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-white/30 outline-none focus:border-purple-400/40 transition-colors resize-none"
         />
+        {draft?.hint && (
+          <p className="mt-1.5 text-[12px] text-white/40">결제 일시·주문번호를 적어 주시면 더 빨리 확인할 수 있어요.</p>
+        )}
       </div>
 
       {error && <div className="text-sm text-rose-400">{error}</div>}
@@ -424,8 +448,14 @@ function NotificationsTab({ onClose, onGoTickets, onSeen }) {
 // ─────────────────────────────────────────────
 //  Panel Shell
 // ─────────────────────────────────────────────
-export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna" }) {
+/**
+ * initialDraft — [docs/69] 도우미 문의 초안 { body, subject?, type?, hint? } | null. initialTab과 같이
+ *   **열리는 순간에만** 적용하고, 제출되면 비운다(다시 문의하기 탭으로 와도 같은 초안이 재주입되지 않게).
+ * onAskHelper  — [docs/69 D-4] 있으면 QnA 탭 상단에 "노아에게 물어보기" 링크. 누르면 이 패널을 닫고 호출.
+ */
+export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna", initialDraft = null, onAskHelper = null }) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [draft, setDraft] = useState(null);
   const wasOpenRef = useRef(false);
 
   /**
@@ -440,6 +470,7 @@ export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna"
     if (open && !wasOpenRef.current) {
       sfx.wooshLight();
       setActiveTab(initialTab);
+      setDraft(initialDraft);
     }
     wasOpenRef.current = open;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -527,8 +558,13 @@ export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna"
                 onSeen={onSeen}
               />
             )}
-            {activeTab === "qna" && <QnaTab />}
-            {activeTab === "inquiry" && <InquiryTab onSubmitted={() => setActiveTab("mine")} />}
+            {activeTab === "qna" && (
+              <QnaTab onAskHelper={onAskHelper ? () => { onClose?.(); onAskHelper(); } : null} />
+            )}
+            {activeTab === "inquiry" && (
+              // key: 초안은 열린 직후 이펙트에서 들어오므로, 들어오는 순간 탭을 새로 띄워 useState 초기값에 싣는다
+              <InquiryTab key={draft?.body || "blank"} draft={draft} onSubmitted={() => { setDraft(null); setActiveTab("mine"); }} />
+            )}
             {activeTab === "mine" && <MineTab />}
           </div>
         </motion.div>
