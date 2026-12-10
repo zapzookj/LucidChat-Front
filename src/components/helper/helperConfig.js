@@ -5,8 +5,6 @@
  * 정적 카피는 LLM을 부르지 않는 자리(첫 인사·도크 말풍선·게스트 게이트)에만 쓴다 — S1·S9.
  */
 
-import { assetUrl } from "../../utils/assetUrl";
-
 /** FE 노브 — 'true'일 때만 렌더. 회원은 추가로 GET /helper/session의 available===true가 필요하다. */
 export const HELPER_ENABLED = import.meta.env.VITE_HELPER_ENABLED === "true";
 
@@ -23,17 +21,18 @@ export const HELPER_EMOTIONS = ["IDLE", "THINKING", "JOY", "TROUBLED", "GUIDE"];
  * 아트 — 감정별 알파 팩 루프(2026-12-11 제작 세션 전달, 종원 판정 "고칠 곳은 딱히 없어 보인다").
  *
  * 형식: H.264 MP4 720×1928, 위 절반 = 색(미리 곱해짐) · 아래 절반 = 알파 → HelperLoop가 WebGL로 합성.
- * 포스터: 720×964 투명 PNG(정지 대체 — 감속 모션·WebGL 불가·재생 실패 시).
- * 파일 이름: `<FILE>_st.mp4` · `<FILE>_poster.png`. IDLE 상태는 NEUTRAL 파일이다.
+ * 포스터: 720×964 투명 WebP(원본 PNG를 품질 88로 변환 — 정지 대체: 감속 모션·WebGL 불가·재생 실패 시).
+ * 파일 이름: `<FILE>_st.mp4` · `<FILE>_poster.webp`. IDLE 상태는 NEUTRAL 파일이다.
  *
- * 자산 위치는 **종원 결정 대기**(운영 자산 위치·배포는 전달 범위 밖) — 그래서 경로를 코드에 박지 않고
- * `VITE_HELPER_ART_BASE`(파일들이 있는 폴더 URL/경로)로 받는다. 비어 있으면 전부 null → 실루엣 자리표시자.
- * CDN(교차 출처)에 두면 **CORS 헤더가 필요**하다(WebGL 텍스처) — 없으면 포스터로 내려간다.
+ * 위치(종원 "적당한 위치에 둬라" → 2026-12-11 결정): **FE `public/helper/noa/`** — 앱과 같은 출처로 서빙된다.
+ * R2 CDN(assets.lucid-chat.com)은 CORS 헤더가 없어(실측) WebGL 텍스처로 못 쓴다 — 거기 두면 늘 포스터로 내려간다.
+ * 그래서 `assetUrl()`(상대 경로에 CDN 주소를 붙인다)을 **거치지 않는다**. FE 배포와 함께 나가므로 별도 업로드 없음.
+ * `VITE_HELPER_ART_BASE`로 덮을 수 있다(예: CORS를 연 CDN 폴더 절대 URL). "off"면 아트 끔 → 실루엣 자리표시자.
  */
-const ART_BASE = (import.meta.env.VITE_HELPER_ART_BASE || "").replace(/\/+$/, "");
+const ART_BASE = (import.meta.env.VITE_HELPER_ART_BASE || "/helper/noa").replace(/\/+$/, "");
 const ART_FILE = { IDLE: "NEUTRAL", THINKING: "THINKING", JOY: "JOY", TROUBLED: "TROUBLED", GUIDE: "GUIDE" };
-const artFor = (k) => (ART_BASE
-  ? { video: assetUrl(`${ART_BASE}/${ART_FILE[k]}_st.mp4`), poster: assetUrl(`${ART_BASE}/${ART_FILE[k]}_poster.png`) }
+const artFor = (k) => (ART_BASE && ART_BASE !== "off"
+  ? { video: `${ART_BASE}/${ART_FILE[k]}_st.mp4`, poster: `${ART_BASE}/${ART_FILE[k]}_poster.webp` }
   : null);
 export const HELPER_ART = {
   IDLE: artFor("IDLE"),

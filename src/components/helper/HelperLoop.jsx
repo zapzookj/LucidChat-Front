@@ -326,7 +326,8 @@ export default function HelperLoop({ emotion = DEFAULT_EMOTION, variant = "banne
       {useVideo && (
         <AlphaLoop
           emotion={key}
-          keys={variant === "dock" ? [DEFAULT_EMOTION] : ALL_KEYS.filter((k) => HELPER_ART[k]?.video)}
+          // 감정이 바뀌는 건 배너뿐 — 도크·게이트는 보이는 루프 하나만 받는다(게스트에게 2MB 미리받기 방지)
+          keys={variant === "banner" ? ALL_KEYS.filter((k) => HELPER_ART[k]?.video) : [key]}
           crop={crop}
           playing={visible}
           onFail={setFailed}
