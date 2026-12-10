@@ -133,7 +133,7 @@ function PanelBody({
   return (
     <>
       {/* ── 상단 배너: 감정 루프 + 이름·역할 + 남은 횟수 ── */}
-      <div className={`relative flex-none ${mobile ? "h-[140px]" : "h-[176px]"}`}>
+      <div className={`relative flex-none ${mobile ? "h-[200px]" : "h-[240px]"}`}>
         <HelperLoop emotion={emotion} variant="banner" className="absolute inset-0" />
         <div className="absolute right-2.5 top-2.5 z-[3] flex gap-1.5">
           <button

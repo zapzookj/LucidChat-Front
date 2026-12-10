@@ -5,6 +5,8 @@
  * 정적 카피는 LLM을 부르지 않는 자리(첫 인사·도크 말풍선·게스트 게이트)에만 쓴다 — S1·S9.
  */
 
+import { assetUrl } from "../../utils/assetUrl";
+
 /** FE 노브 — 'true'일 때만 렌더. 회원은 추가로 GET /helper/session의 available===true가 필요하다. */
 export const HELPER_ENABLED = import.meta.env.VITE_HELPER_ENABLED === "true";
 
@@ -18,22 +20,31 @@ export const HELPER_SEND_GAP_MS = 3000; // 서버 레이트리밋(1회/3초)과 
 export const HELPER_EMOTIONS = ["IDLE", "THINKING", "JOY", "TROUBLED", "GUIDE"];
 
 /**
- * 아트 — **아직 없다**(2026-12-10, 제작 세션 대기). 전부 null이면 HelperLoop가 플레이스홀더를 그린다.
+ * 아트 — 감정별 알파 팩 루프(2026-12-11 제작 세션 전달, 종원 판정 "고칠 곳은 딱히 없어 보인다").
  *
- * 규격(docs/69 §7-2): 원본 3:4 상반신 720×960, 4초 루프(첫 프레임=끝 프레임), H.264 MP4 + WebM,
- * 루프마다 포스터 JPG. 배경은 투명이 아니라 로비 톤(#141827~#2f4f6a)으로 구워서 내보낸다.
- * 도크는 같은 IDLE 파일을 CSS로 크롭(추가 다운로드 없음).
+ * 형식: H.264 MP4 720×1928, 위 절반 = 색(미리 곱해짐) · 아래 절반 = 알파 → HelperLoop가 WebGL로 합성.
+ * 포스터: 720×964 투명 PNG(정지 대체 — 감속 모션·WebGL 불가·재생 실패 시).
+ * 파일 이름: `<FILE>_st.mp4` · `<FILE>_poster.png`. IDLE 상태는 NEUTRAL 파일이다.
  *
- * 예: IDLE: { mp4: "/helper/noa_idle.mp4", webm: "/helper/noa_idle.webm", poster: "/helper/noa_idle.jpg" }
- * (경로는 assetUrl()을 거친다 — CDN 상대 경로 그대로 넣으면 된다.)
+ * 자산 위치는 **종원 결정 대기**(운영 자산 위치·배포는 전달 범위 밖) — 그래서 경로를 코드에 박지 않고
+ * `VITE_HELPER_ART_BASE`(파일들이 있는 폴더 URL/경로)로 받는다. 비어 있으면 전부 null → 실루엣 자리표시자.
+ * CDN(교차 출처)에 두면 **CORS 헤더가 필요**하다(WebGL 텍스처) — 없으면 포스터로 내려간다.
  */
+const ART_BASE = (import.meta.env.VITE_HELPER_ART_BASE || "").replace(/\/+$/, "");
+const ART_FILE = { IDLE: "NEUTRAL", THINKING: "THINKING", JOY: "JOY", TROUBLED: "TROUBLED", GUIDE: "GUIDE" };
+const artFor = (k) => (ART_BASE
+  ? { video: assetUrl(`${ART_BASE}/${ART_FILE[k]}_st.mp4`), poster: assetUrl(`${ART_BASE}/${ART_FILE[k]}_poster.png`) }
+  : null);
 export const HELPER_ART = {
-  IDLE: null,
-  THINKING: null,
-  JOY: null,
-  TROUBLED: null,
-  GUIDE: null,
+  IDLE: artFor("IDLE"),
+  THINKING: artFor("THINKING"),
+  JOY: artFor("JOY"),
+  TROUBLED: artFor("TROUBLED"),
+  GUIDE: artFor("GUIDE"),
 };
+
+/** 감정 전환 크로스페이드 길이 — 종원 확인 0.5초(docs/69 §7-2 개정; 초안의 200ms 대체). */
+export const HELPER_CROSSFADE_MS = 500;
 
 /** 대기·서버 미지정 시 기본 감정 */
 export const DEFAULT_EMOTION = "IDLE";
