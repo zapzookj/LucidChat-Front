@@ -3,21 +3,12 @@ import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { initPortOne } from "./utils/portone";   // [C-2.j] 결제 초기화 단일 지점
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import ChatPage from "./pages/ChatPage";
-import ChatPageV2 from "./pages/ChatPageV2";
 import LoginPage from "./pages/LoginPage";
-import TheaterPortalPage from "./pages/TheaterPortalPage";
-import TheaterPlayPage from "./pages/TheaterPlayPage";
-import TheaterIntermissionPage from "./pages/TheaterIntermissionPage";
-import TheaterEndingCredits from "./pages/TheaterEndingCredits";
-import TheaterArchivePage from "./pages/TheaterArchivePage";
 import OAuthSuccessPage from "./pages/OAuthSuccessPage";
 import VerifyCallbackPage from "./pages/VerifyCallbackPage";
 import PaymentCallbackPage from "./pages/PaymentCallbackPage";   // [P0] PortOne 모바일 결제 복귀
 // [Studio v1] UGC 캐릭터 생성 스튜디오
-import StudioPage from "./pages/StudioPage";
 // [World Builder v1] UGC 세계관 빌더
-import StudioWorldPage from "./pages/StudioWorldPage";
 // [블록 A R2] 플랫폼형 로비 — 셸(탭 4: 홈/스토리/스튜디오/보관함) + 탭 콘텐츠 + 첫 만남 온보딩
 import LobbyShell from "./pages/lobby/LobbyShell";
 import HomeTab from "./pages/lobby/HomeTab";
@@ -25,11 +16,30 @@ import StoryTab from "./pages/lobby/StoryTab";
 import ArchiveTab from "./pages/lobby/ArchiveTab";
 import FirstMeetPage from "./pages/lobby/FirstMeetPage";
 import { savePendingAction } from "./utils/postLogin";
+import RouteErrorBoundary from "./components/RouteErrorBoundary";
+
+// [채팅 무대 1단계] 로비 밖 화면은 들어갈 때 불러온다 (aichat docs/70 M-4).
+//   채팅 두 화면은 로비가 뜬 뒤 한가할 때 미리 받아 두어, 방에 들어갈 때 빈 화면이 끼지 않게 한다.
+const loadChatPage = () => import("./pages/ChatPage");
+const loadChatPageV2 = () => import("./pages/ChatPageV2");
+const ChatPage = lazy(loadChatPage);
+const ChatPageV2 = lazy(loadChatPageV2);
+const TheaterPortalPage = lazy(() => import("./pages/TheaterPortalPage"));
+const TheaterPlayPage = lazy(() => import("./pages/TheaterPlayPage"));
+const TheaterIntermissionPage = lazy(() => import("./pages/TheaterIntermissionPage"));
+const TheaterEndingCredits = lazy(() => import("./pages/TheaterEndingCredits"));
+const TheaterArchivePage = lazy(() => import("./pages/TheaterArchivePage"));
+const StudioPage = lazy(() => import("./pages/StudioPage"));
+const StudioWorldPage = lazy(() => import("./pages/StudioWorldPage"));
+
+/** 화면 조각을 받는 동안 보이는 바탕 — 로비·무대와 같은 먹색이라 깜빡이지 않는다. */
+const RouteFallback = () => <div className="fixed inset-0 bg-lobby-bg" aria-hidden="true" />;
 
 const DesignReviewPage = import.meta.env.DEV ? lazy(() => import("./dev/DesignReviewPage")) : null;
 const ChatDesignPreview = import.meta.env.DEV ? lazy(() => import("./dev/ChatDesignPreview")) : null;
 const TtsPreview = import.meta.env.DEV ? lazy(() => import("./dev/TtsPreview")) : null;
 const SecondaryDesignPreview = import.meta.env.DEV ? lazy(() => import("./dev/SecondaryDesignPreview")) : null;
+const StagePreview = import.meta.env.DEV ? lazy(() => import("./dev/StagePreview")) : null;
 
 /**
  * 보호 라우트 — 비로그인 시 /login으로 보내되, 원래 목적지를 저장해
@@ -63,14 +73,46 @@ function App() {
   //   SDK(index.html의 iamport.js)가 늦게 뜨는 경우를 위해 결제 직전에도 방어적으로 재시도한다.
   useEffect(() => { initPortOne(); }, []);
 
+  // [채팅 무대 1단계] 배포로 조각 파일 이름이 바뀌어 못 받으면 한 번만 새로 고친다(탭당 1회).
+  useEffect(() => {
+    const onPreloadError = (event) => {
+      try {
+        if (window.sessionStorage.getItem("lc.chunk-reload")) return;
+        window.sessionStorage.setItem("lc.chunk-reload", "1");
+      } catch { return; }
+      event.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
+  }, []);
+
+  // [채팅 무대 1단계] 채팅 화면 조각 미리 받기 — 첫 화면을 그린 뒤 한가할 때.
+  useEffect(() => {
+    const warm = () => {
+      if (navigator.connection?.saveData) return; // 데이터 절약 모드에서는 미리 받지 않는다
+      loadChatPage().catch(() => {});
+      loadChatPageV2().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(warm, 2500);
+    return () => window.clearTimeout(t);
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user"><BrowserRouter>
       <AuthProvider>
+        <RouteErrorBoundary>
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           {import.meta.env.DEV && <Route path="/__design" element={<Suspense fallback={null}><DesignReviewPage /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/chat" element={<Suspense fallback={null}><ChatDesignPreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/tts" element={<Suspense fallback={null}><TtsPreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/secondary" element={<Suspense fallback={null}><SecondaryDesignPreview /></Suspense>} />}
+          {import.meta.env.DEV && <Route path="/__design/stage" element={<Suspense fallback={null}><StagePreview /></Suspense>} />}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/oauth2/success" element={<OAuthSuccessPage />} />
           {/* [C-1.5 / D-30] 성인인증 팝업 콜백 브리지.
@@ -106,7 +148,8 @@ function App() {
               path="/studio"
               element={
                 <ProtectedRoute>
-                  <StudioPage embedded />
+                  {/* 셸(탭바)은 그대로 두고 탭 안만 기다린다 */}
+                  <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}><StudioPage embedded /></Suspense>
                 </ProtectedRoute>
               }
             />
@@ -193,6 +236,8 @@ function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
+        </RouteErrorBoundary>
       </AuthProvider>
     </BrowserRouter></MotionConfig>
   );

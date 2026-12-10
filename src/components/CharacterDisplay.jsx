@@ -1,6 +1,7 @@
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
 import { useEffect, useRef, useMemo } from "react";
 import { assetUrl } from "../utils/assetUrl";
+import { CastSlot, StageTint, useEmotionPerformance } from "./stage/cast";
 
 // ═══════════════════════════════════════════════════════════════
 //  [Phase 5.5-NPC] CharacterDisplay — NPC UI Fix
@@ -216,6 +217,11 @@ const CharacterDisplay = ({
   npcSpeaker = null, isNpcActive = false,
   // [Phase B · 단계1] 모바일 세로 bust-up 크롭 (default false → 데스크톱 geometry 불변)
   portrait = false,
+  // [채팅 무대 2단계] 새 감정 연출(몸짓 1회 + 기호 + 무대 빛). 기본 꺼짐 — 채팅 화면만 플래그로 켠다.
+  //   극장은 넘기지 않는다(토큰·기본 부품만 — aichat docs/70 결정 ⑥).
+  stageFx = false,
+  // [채팅 무대 4단계] 페이지가 연출 훅을 쥐고 있으면 그것을 쓴다(무대 빛을 배경 바로 위에 깔기 위해). 없으면 스스로 만든다.
+  stagePerf = null,
 }) => {
   const assetDir = useMemo(() => deriveAssetDir(defaultImageUrl), [defaultImageUrl]);
   const ownedExpressionUrl = typeof expressionImageUrl === "string" && assetDir && expressionImageUrl.startsWith(`${assetDir}/default_`) ? expressionImageUrl : null;
@@ -227,6 +233,13 @@ const CharacterDisplay = ({
   const hasNpc = !!npcSpeaker;
   const hasCharacter = !!characterSlug;   // [Bug-Sprite] 화자(히로인)가 있을 때만 메인 스프라이트 — 시스템 나레이션엔 미표시
   const isMainActive = !isNpcActive;
+  // NPC와 나란히 서는 배치는 종전 그대로 둔다(2단계 범위 밖).
+  const castV2 = stageFx && !hasNpc && hasCharacter;
+  const ownPerf = useEmotionPerformance({ emotion, mode: castV2 && !stagePerf ? "full" : "off" });
+  const perf = stagePerf || ownPerf;
+  const castFallbacks = ownedExpressionUrl
+    ? [defaultImageUrl].filter(Boolean)
+    : [resolveCharacterImage(characterSlug, defaultOutfit || "MAID", emotion, assetDir)];
 
   useEffect(() => {
     let cancelled = false;
@@ -258,7 +271,9 @@ const CharacterDisplay = ({
         className="absolute inset-0 flex items-end justify-center"
       >
 
-      {(hasCharacter || hasNpc) && (
+      {castV2 && !stagePerf && <StageTint perf={perf} />}
+
+      {(hasCharacter || hasNpc) && !castV2 && (
       <motion.div animate={{ opacity: hasNpc && isNpcActive ? 0.3 : 1 }} transition={{ duration: 0.5 }}>
         <GlowLayer config={config} />
       </motion.div>
@@ -337,6 +352,22 @@ const CharacterDisplay = ({
             transition={{ opacity: { duration: 3, repeat: Infinity, ease: "easeInOut" } }}
           />
         </div>
+      ) : castV2 ? (
+        /* [채팅 무대 2단계] 새 슬롯 — 자리·크기는 아래 종전 배치와 같다 */
+        <div className={`relative w-full h-full max-w-4xl flex items-end justify-center ${portrait ? "pb-0" : "pb-20 md:pb-28"}`}>
+          <div
+            className="relative h-full w-full flex items-end justify-center"
+            style={portrait ? { transform: "translateY(-14%) scale(1.5)", transformOrigin: "center 18%" } : undefined}
+          >
+            <CastSlot
+              source={{ kind: "png", url: imagePath, fallbacks: castFallbacks }}
+              alt={`${characterSlug} ${outfit} ${emotion}`}
+              perf={perf}
+              className="h-[85%] md:h-[90%]"
+              style={{ transform: "scale(1.05)" }}
+            />
+          </div>
+        </div>
       ) : hasCharacter ? (
         /* 일반 모드 (기존) */
         <motion.div
@@ -379,7 +410,7 @@ const CharacterDisplay = ({
         </motion.div>
       ) : null}
 
-      {(hasCharacter || hasNpc) && <EmotionParticles emotion={emotion} />}
+      {(hasCharacter || hasNpc) && !castV2 && <EmotionParticles emotion={emotion} />}
 
       </motion.div>
       )}

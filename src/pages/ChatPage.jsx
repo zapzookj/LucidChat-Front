@@ -7,7 +7,12 @@ import { getIntroVideo } from "../utils/introPresentation";
 import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
-import CharacterDisplay from "../components/CharacterDisplay";
+import CharacterDisplay, { resolveCharacterImage } from "../components/CharacterDisplay";
+import { isStageEnabled } from "../components/stage/flags";
+import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
+import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
+import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony } from "../components/stage/panels";
+import { StageTint, useEmotionPerformance, specOf } from "../components/stage/cast";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
 import AudioEngine from "../components/AudioEngine";
@@ -59,6 +64,8 @@ import useSceneIllustrations from "../hooks/useSceneIllustrations";
 import SceneIllustrationStage from "../components/SceneIllustrationStage";
 // [2026-07-31 에픽 B] 씬 일러 수동 요청 FAB — 유저 트리거 전용(5에너지, 실패 자동 환불)
 import SceneRequestButton from "../components/SceneRequestButton";
+import { localStatDeltas } from "../utils/statDeltas";
+import { SceneDock, SceneLayer } from "../components/stage/scene";
 // [Scene-Polish A] 인트로 나레이션 마지막 문장 재사용 + 주격 조사 유틸 (V1/V2 공유)
 import { extractLastSentence, subjectJosa } from "../utils/dialogueSanitizer";
 // [Scene-Polish C] 히스토리 클릭 → 씬 점프 (마커 행 + ordinal 매핑, V1/V2 공유)
@@ -68,6 +75,14 @@ import { buildSceneHistoryIndex } from "../utils/sceneHistoryMap";
 import useSceneReplay from "../hooks/useSceneReplay";
 import SceneReplayOverlay from "../components/SceneReplayOverlay";
 
+// [채팅 무대 5단계] 새 패널(지난 대화)은 초점을 가둔다. 그 위에 뜨는 옛 확인 · 싫어요 사유 · 신고 창이
+// 대화 상자임을 알리고 초점을 받아야 Esc · Tab이 아래 패널이 아니라 이 창에 듣는다(useOverlayFocus의 양보 규칙).
+// 플래그가 켜졌을 때만 붙인다.
+const focusModalOnMount = (el) => {
+  if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+};
+const STAGE_MODAL_PROPS = { role: "dialog", "aria-modal": "true", tabIndex: -1, ref: focusModalOnMount, style: { outline: "none" } };
+
 const ChatPage = () => {
   const { user, logout, refreshUser } = useAuth();
   const { roomId } = useParams();
@@ -75,6 +90,11 @@ const ChatPage = () => {
 
   // [Phase B · 단계3] 폼팩터 프로필 + 모바일 오버플로 메뉴 상태 (프리젠테이션 전용)
   const { isMobile } = useDeviceProfile();
+  // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
+  const stageUi = isStageEnabled();
+  // [채팅 무대 4단계] 대화 층·속마음 말풍선을 새 것으로. 받는 값은 같다(새 것만 쓰는 값은 종전 컴포넌트가 무시한다).
+  const DialogueComp = stageUi ? StageDialogue : DialogueBox;
+  const ThoughtBubbleComp = stageUi ? StageThoughtBubble : InnerThoughtBubble;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [roomInfo, setRoomInfo] = useState(null);
@@ -245,7 +265,10 @@ const ChatPage = () => {
 
   // ─── [docs/09 A-2+A-3] 매턴 실시간 씬 일러 (백엔드 플래그 on 방에서만 데이터 존재) ───
   // 씬이 하나도 없는 방은 sceneStage.hasAnyScene=false → 무대 렌더 분기가 null → 회귀 제로
-  const sceneStage = useSceneIllustrations(roomId);
+  // [채팅 무대 7단계] 무대에서는 그림이 완성돼도 스스로 덮지 않는다 — 작업 카드를 눌러야 열린다(결정 O ③).
+  const sceneStage = useSceneIllustrations(roomId, { autoReveal: !stageUi });
+  const [sceneOrigin, setSceneOrigin] = useState(null); // 작업 카드 썸네일 자리(커지며 열리는 출발점)
+  const clearSceneOrigin = useCallback(() => setSceneOrigin(null), []);
 
   // [2026-08-07 씬당 1회 + 리플레이 E5] 새 턴 시작(유저 발화·이벤트·지켜보기·시간넘기기·디렉터 응답) →
   // 씬 재요청 잠금 해제 + 리플레이 자동 이탈(라이브 우선). 단일 심 — 전송 지점 개별 배선 불요.
@@ -780,7 +803,7 @@ const ChatPage = () => {
    * - 나레이션 포함 (*narration*)
    * - speaker 태깅 (NPC면 role='NPC')
    */
-  const buildHistoryEntries = useCallback((scenes, resLogId, resHasThought) => {
+  const buildHistoryEntries = useCallback((scenes, resLogId, resHasThought, statDeltas = null) => {
     if (!scenes || scenes.length === 0) return [];
     return scenes.map((s, i) => {
       const speakerName = s.speaker || roomInfo?.characterName || "캐릭터";
@@ -794,6 +817,7 @@ const ChatPage = () => {
         speaker: speakerName,
         logId: (i === scenes.length - 1) ? (resLogId || null) : null,
         parentLogId: resLogId || s.parentLogId || null,  // [Bug Fix #1] 모든 씬에 원본 logId 공유 — 일괄 삭제용
+        statDeltas: (i === scenes.length - 1) ? statDeltas : null, // [aichat docs/70 M-15]
         sceneIndex: i,
         hasInnerThought: (i === scenes.length - 1) ? !!resHasThought : false,
         thoughtUnlocked: false,
@@ -871,6 +895,8 @@ const ChatPage = () => {
             time: scene.time ?? null,
             // [Scene-Polish C] 방 내 절대 서수 — 히스토리 씬 마커 매핑 키 (씬별 분리돼도 원본 로그 서수 공유)
             ordinal: log.ordinal ?? null,
+            // [aichat docs/70 M-15] 턴별 관계 변화 — 한 기록이 여러 장면으로 갈리므로 마지막 장면에만 단다
+            statDeltas: i === scenes.length - 1 ? (log.statDeltas || null) : null,
           };
         });
       } catch (e) {
@@ -1783,7 +1809,7 @@ const ChatPage = () => {
         }
  
         // ── [Phase 5.5-Fix] 히스토리 추가 (통합 — 이벤트/일반 구분 없음) ──
-        const entries = buildHistoryEntries(scenes, resLogId, resHasThought);
+        const entries = buildHistoryEntries(scenes, resLogId, resHasThought, localStatDeltas(characterStats, newStats));
         if (entries.length > 0) {
           setMessages(prev => [...prev, ...entries]);
         }
@@ -2269,7 +2295,7 @@ const ChatPage = () => {
           // [Phase 5.5-Fix] 히스토리: 시스템 나레이션 + 씬별 분리 (통합)
           const entries = [
             { role: 'SYSTEM', cleanContent: "시간이 흘렀다..." },
-            ...buildHistoryEntries(scenes, resLogId, resHasThought),
+            ...buildHistoryEntries(scenes, resLogId, resHasThought, localStatDeltas(characterStats, newStats)),
           ];
           setMessages(prev => [...prev, ...entries]);
 
@@ -2580,6 +2606,27 @@ const ChatPage = () => {
     }
   }, [roomId, historyPage, hasMoreHistory, historyLoading, expandLogWithScenes]);
 
+  // ━━━ [채팅 무대 4단계] 무대 연출(감정 몸짓·기호·빛)을 페이지가 쥔다 — 빛을 배경 바로 위에 깔고, 이름표가 같은 감정색을 쓴다 ━━━
+  const stageNpc = replayView ? replayView.npcSpeaker : npcSpeaker;
+  const stagePerf = useEmotionPerformance({
+    emotion: replayView ? replayView.emotion : displayedEmotion,
+    mode: stageUi && !stageNpc ? "full" : "off", // CharacterDisplay의 castV2와 같은 조건(슬러그가 비면 그쪽이 기본 캐릭터를 세운다)
+  });
+  // 방금 내가 보낸 말 — 과거 장면을 다시 볼 때는 보이지 않는다
+  const stageAvatarUrl = /^https?:\/\//i.test(roomInfo?.defaultImageUrl || "")
+    ? roomInfo.defaultImageUrl
+    : resolveCharacterImage(roomInfo?.characterSlug, roomInfo?.defaultOutfit, "NEUTRAL");
+  // 지난 대화의 씬 일러 표시 자리(메시지 순번 → 씬). 운영 패널이 열릴 때마다 계산하던 것과 같은 함수.
+  const stageSceneMarkers = useMemo(
+    () => (stageUi && showHistory ? buildSceneHistoryIndex(messages, sceneStage.historyScenes).markersByMessageIndex : null),
+    [stageUi, showHistory, messages, sceneStage.historyScenes],
+  );
+  const stageLastUserText = useMemo(() => {
+    if (!stageUi || replayView) return "";
+    const last = messages.findLast?.((m) => m.role === 'USER');
+    return last?.cleanContent || "";
+  }, [stageUi, replayView, messages]);
+
   if (entryLoadError || !roomInfo || (isLoading && introStep !== 'door')) {
     return <EntryPreparation error={entryLoadError} onRetry={() => window.location.reload()} onLeave={() => navigate('/')} />;
   }
@@ -2599,6 +2646,7 @@ const ChatPage = () => {
            씬 컨텍스트에 그 시점의 배경 URL이 없으므로 정적 경로로 떨어뜨리는 것이 최선이다. */
         dynamicBackgroundUrl={replayView ? null : dynamicBackgroundUrl}
       />
+      {stageUi && <StageTint perf={stagePerf} />}
 
       {/* [Phase 4] Audio Engine (BGM + Ambience + SFX) */}
       <AudioEngine 
@@ -2642,16 +2690,33 @@ const ChatPage = () => {
             ? !!replayView.npcSpeaker
             : (currentSpeaker !== null && currentSpeaker !== roomInfo?.characterName)}
           portrait={isMobile}
+          stageFx={stageUi}
+          stagePerf={stageUi ? stagePerf : null}
         />
 
         {/* [docs/09 A-2+A-3] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩 무대를 덮고,
             씬이 없는 방(백엔드 플래그 off/기존 방)은 null 렌더로 기존 무대 그대로.
             속마음 버블·HUD·DialogueBox(z-20)는 이 레이어 위에서 그대로 동작.
             [리플레이] 리플레이 중엔 언마운트 — 스탠딩 재현이 주인공(일러는 마커 썸네일로 점프). */}
-        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} />}
+        {!replay.isReplaying && !stageUi && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} />}
+        {!replay.isReplaying && stageUi && (
+          <>
+            <SceneLayer stage={sceneStage} mobile={isMobile} origin={sceneOrigin} onOriginUsed={clearSceneOrigin} />
+            <SceneDock
+              stage={sceneStage}
+              mobile={isMobile}
+              onOpen={(rect) => {
+                setSceneOrigin(rect);
+                if (rect) sceneStage.goLatest();
+                sceneStage.show();
+              }}
+            />
+          </>
+        )}
 
         {/* [Phase 5.5-IT] 속마음 말풍선 — CharacterDisplay 위에 오버레이 */}
-        <InnerThoughtBubble
+        <ThoughtBubbleComp
+          mobile={isMobile}
           visible={hasInnerThought && !thoughtUnlocked}
           onUnlock={handleUnlockInnerThought}
           isUnlocking={isUnlockingThought}
@@ -2660,7 +2725,7 @@ const ChatPage = () => {
       </div>
 
        {/* ═══ [Phase 5.5-P] Biometric Status Panel (좌측 전체 활용) ═══ */}
-      <BiometricStatusPanel
+      {!stageUi && <BiometricStatusPanel
         isOpen={showStatusPanel}
         onClose={() => setShowStatusPanel(false)}
         excludeRef={statusToggleRef}
@@ -2678,14 +2743,82 @@ const ChatPage = () => {
         onUnlockSecret={() => { setShowStatusPanel(false); setStoreInitialTab("secret"); setShowStore(true); }}
         /* [docs/19 §F D-32-2] 히로인 전환 시 '직전 턴 ↑↓' 추세가 다른 캐릭터 값과 비교되는 것을 막는 식별자 */
         characterId={roomInfo?.characterId}
-      />
+      />}
+      {/* [채팅 무대 5단계] 관계 보기 · 프로필 · 지난 대화 · 승급 연출 — 값과 핸들러는 위 운영 패널과 같은 것을 넘긴다 */}
+      {stageUi && (
+        <RelationPanel
+          open={showStatusPanel}
+          onClose={() => setShowStatusPanel(false)}
+          stats={characterStats}
+          emotion={displayedEmotion}
+          characterThought={characterThought}
+          characterId={roomInfo?.characterId}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          avatarUrl={stageAvatarUrl}
+          statusLevel={roomInfo?.statusLevel || "STRANGER"}
+          isSecretMode={roomInfo?.secretModeActive}
+          onUnlockSecret={() => { setShowStatusPanel(false); setStoreInitialTab("secret"); setShowStore(true); }}
+          onOpenProfile={roomInfo?.characterId ? () => { sfx.click(); setShowStatusPanel(false); setShowProfile(true); } : undefined}
+        />
+      )}
+      {stageUi && (
+        <ProfilePanel
+          open={showProfile}
+          onClose={() => setShowProfile(false)}
+          characterId={roomInfo?.characterId}
+          onOpenRelation={() => { sfx.click(); setShowProfile(false); setShowStatusPanel(true); }}
+        />
+      )}
+      {stageUi && (
+        <HistoryPanel
+          open={showHistory}
+          onClose={() => { sfx.click(); setShowHistory(false); }}
+          messages={messages}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          accent={specOf(displayedEmotion).color}
+          loadingMore={historyLoading}
+          hasMore={hasMoreHistory}
+          onScroll={handleHistoryScroll}
+          endRef={logsEndRef}
+          sceneMarkers={stageSceneMarkers}
+          onJumpScene={(ordinal) => {
+            sfx.click();
+            replay.exit(); // 다시 보기 중에는 그림 무대가 내려가 있다 — 먼저 지금 장면으로 돌아온다(운영과 같은 순서)
+            sceneStage.goToTurn(ordinal ?? Number.POSITIVE_INFINITY);
+            setShowHistory(false);
+          }}
+          onReplay={(idx) => { sfx.click(); if (replay.enter(idx)) setShowHistory(false); }}
+          onUnlockThought={async (msg) => {
+            try {
+              const res = await api.post(`/chat/rooms/${roomId}/logs/${msg.logId}/unlock-thought`);
+              setMessages((prev) => prev.map((m) => (m.logId === msg.logId ? { ...m, innerThought: res.data.innerThought, thoughtUnlocked: true } : m)));
+              setEnergy((prev) => Math.max(0, prev - 1));
+              showToast("💭 속마음이 해금되었습니다!", "success");
+            } catch {
+              showToast("해금에 실패했습니다.", "error");
+            }
+          }}
+          onRate={(logId, rating) => handleRateLog(logId, rating)}
+          onReport={(msg) => setReportModal({ logId: msg.logId, message: msg.content, speaker: roomInfo?.characterName })}
+          onDelete={handleDeleteLog}
+          ending={roomInfo?.endingReached ? { title: roomInfo?.endingTitle, onReplay: retryEnding } : null}
+          onClearAll={handleClearHistory}
+        />
+      )}
+      {stageUi && (
+        <PromotionCeremony
+          result={promotionOverlay === 'SUCCESS' ? promotionResult : null}
+          characterName={roomInfo?.characterName || "캐릭터"}
+          onClose={dismissPromotionOverlay}
+        />
+      )}
 
 
       <VoiceConfirmDialog voice={voice} />
-      {isMobile && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
+      {isMobile && !stageUi && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
       {/* Top Buttons */}
       {/* [Phase B · 단계3] 데스크톱은 기존 클러스터 그대로, 모바일은 ⋯ 오버플로 → 메뉴 시트 */}
-      {isMobile ? (
+      {stageUi ? null : isMobile ? (
         <button
           onClick={() => { sfx.wooshLight(); setMobileMenuOpen(true); }}
           aria-label="메뉴"
@@ -2761,7 +2894,20 @@ const ChatPage = () => {
       {/* [2026-08-07 디오라마 이식] 리플레이 컨트롤 — 루트 레벨 마운트(딤 z-10 < 대사창 z-20 < 컨트롤 z-30) */}
       <SceneReplayOverlay replay={replay} portrait={isMobile} />
 
-      {introStep === 'none' && <DialogueBox
+      {introStep === 'none' && <DialogueComp
+        sceneDraw={stageUi && sceneStage.featureEnabled && !showEndingCredits && !replay.isReplaying ? {
+          cost: sceneStage.energyCost,
+          busy: sceneStage.requesting || sceneStage.generating,
+          drawn: !!sceneStage.alreadyDrawn,
+          disabled: isTyping,
+          onRequest: async () => {
+            const result = await sceneStage.request();
+            if (result.ok) setEnergy((prev) => Math.max(0, prev - sceneStage.energyCost));
+          },
+        } : null}
+        lastUserText={stageLastUserText}
+        nameColor={specOf(replayView ? replayView.emotion : displayedEmotion).color}
+        statusLabel={statusKo(roomInfo?.statusLevel || "STRANGER")}
         voice={{ ...voice, sceneIndex: voiceScene?.sceneIndex }}
         mobile={isMobile}
         characterName={roomInfo?.characterName}
@@ -2808,17 +2954,17 @@ const ChatPage = () => {
       />}
 
       {/* [Profile v2] 캐릭터 프로필 — STATUS와 같은 맥락의 우측 사이드 패널. CTA는 "대화로 돌아가기"(닫기) */}
-      <CharacterProfileView
+      {!stageUi && <CharacterProfileView
         characterId={roomInfo?.characterId}
         variant="panel"
         open={showProfile}
         onClose={() => setShowProfile(false)}
         onStartChat={null}
         excludeRef={profileToggleRef}
-      />
+      />}
 
       {/* [Phase B · 단계3] 모바일 오버플로 메뉴 시트 — 기존 상태/핸들러만 호출 */}
-      {isMobile && (
+      {isMobile && !stageUi && (
         <StoryV2MobileMenuSheet
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
@@ -2910,7 +3056,7 @@ const ChatPage = () => {
 
       {/* ━━━━━━━ [Phase 5] PROMOTION SUCCESS Overlay ━━━━━━━ */}
       <AnimatePresence>
-        {promotionOverlay === 'SUCCESS' && promotionResult && (() => {
+        {!stageUi && promotionOverlay === 'SUCCESS' && promotionResult && (() => {
           const rc = getRelationColor(promotionResult.targetRelation);
           return (
           <motion.div
@@ -3049,7 +3195,7 @@ const ChatPage = () => {
       {/* Confirm Modal */}
       <AnimatePresence>
         {confirmModal && (
-            <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <div {...(stageUi ? STAGE_MODAL_PROPS : null)} className="fixed inset-0 z-[110] flex items-center justify-center p-4">
                 <motion.div 
                     initial={{ opacity: 0 }} 
                     animate={{ opacity: 1 }} 
@@ -3122,6 +3268,7 @@ const ChatPage = () => {
       </AnimatePresence>
 
       {/* [Phase 4 Fix] 로비 복귀 버튼 */}
+      {!stageUi && (
       <button
         onClick={() => navigate("/")}
         className="absolute top-6 left-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/40 backdrop-blur-md hover:bg-white/15 transition border border-white/10 shadow-lg group"
@@ -3130,10 +3277,65 @@ const ChatPage = () => {
         <ChevronLeft size={18} className="text-white/70 group-hover:text-white transition" />
         <span className="text-xs text-white/50 group-hover:text-white/80 transition hidden sm:inline">Lobby</span>
       </button>
+      )}
+
+
+      {/* ═══ [채팅 무대 3단계] 상단 바 + 메뉴 — ?stage=1 일 때만. 기존 상태·핸들러를 그대로 부른다 ═══ */}
+      {stageUi && introStep !== 'door' && (
+        <StageTopBar
+          mobile={isMobile}
+          onBack={() => navigate("/")}
+          title={roomInfo?.characterName}
+          subtitle="프로필 보기"
+          whoLabel={`${roomInfo?.characterName || "캐릭터"} 프로필 보기`}
+          avatarUrl={stageAvatarUrl}
+          whoOpen={showProfile}
+          onOpenWho={roomInfo?.characterId ? () => { sfx.click(); setShowProfile(true); } : undefined}
+          energy={energy}
+          paidEnergy={paidEnergy}
+          onOpenEnergy={() => { sfx.click(); setStoreInitialTab("energy"); setShowStore(true); }}
+          onOpenHistory={() => setShowHistory(true)}
+          onOpenMenu={() => { sfx.wooshLight(); setShowSettings(true); }}
+          menuDot={!!roomInfo?.secretModeActive}
+        />
+      )}
+      {stageUi && (
+        <StageMenuSheet
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          nav={{
+            characterName: roomInfo?.characterName,
+            onProfile: roomInfo?.characterId ? () => setShowProfile(true) : undefined,
+            onRelation: () => setShowStatusPanel(true),
+            relationValue: dynamicRelationTag || undefined,
+            onHistory: () => setShowHistory(true),
+            onGallery: () => setShowIllustGallery(true),
+            onAchievements: () => setShowAchievements(true),
+          }}
+          voice={voice}
+          bgm={{ playing: isBgmPlaying, onToggle: toggleBgm, volume: bgmVolume, onVolume: setBgmVolume }}
+          boost={{ on: boostMode, isSubscriber, onToggle: (v) => setBoostMode(v), onOpenStore: () => { setStoreInitialTab("pass"); setShowStore(true); } }}
+          store={{ energy, freeEnergy, paidEnergy, freeEnergyMax, onOpen: (tab) => { setStoreInitialTab(tab); setShowStore(true); } }}
+          secret={{ active: !!roomInfo?.secretModeActive, onToggle: () => (roomInfo?.secretModeActive ? toggleSecretMode() : setShowSecretFlow(true)) }}
+          account={{
+            nickname: userInfo.nickname,
+            onNickname: (v) => setUserInfo({ ...userInfo, nickname: v }),
+            onSave: handleUpdateProfile,
+            saving: isSavingProfile,
+            callName: roomInfo?.userNickname,
+            persona: roomPersona,
+            personaEmpty: "이 대화에 적용된 소개가 없어요. 보관함에서 프로필을 채운 뒤 아래로 적용하세요.",
+            onRefreshPersona: handleRefreshPersona,
+            refreshing: isRefreshingPersona,
+            personaNote: "대화는 그대로 두고 페르소나만 지금 프로필로 바꿉니다. (편집은 보관함 › 페르소나)",
+          }}
+          footer={{ onLogout: handleLogout }}
+        />
+      )}
 
       {/* Settings Modal */}
       <AnimatePresence>
-        {showSettings && (
+        {showSettings && !stageUi && (
             <motion.div 
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
@@ -3377,7 +3579,7 @@ const ChatPage = () => {
 
       {/* History Modal */}
       <AnimatePresence>
-        {showHistory && (
+        {showHistory && !stageUi && (
           <motion.div 
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
@@ -3699,6 +3901,7 @@ const ChatPage = () => {
       <AnimatePresence>
         {dislikeModal && (
           <motion.div
+            {...(stageUi ? STAGE_MODAL_PROPS : null)}
             className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -3752,7 +3955,7 @@ const ChatPage = () => {
       {/* [Phase 6] 채팅 응답 신고 모달 */}
       <AnimatePresence>
         {reportModal && (
-          <motion.div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.div {...(stageUi ? STAGE_MODAL_PROPS : null)} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setReportModal(null)} />
             <motion.div
               className="relative z-10 w-full max-w-sm mx-4 mb-4 sm:mb-0 rounded-2xl p-5 border border-white/10"
@@ -3876,7 +4079,7 @@ const ChatPage = () => {
       <SceneRequestButton
         stage={sceneStage}
         // [리뷰픽스] 리플레이 중 숨김 — 과거 씬을 보며 누르면 '현재' 장면이 과금 렌더되는 오동작 차단
-        visible={!showEndingCredits && !isTyping && !replay.isReplaying}
+        visible={!stageUi && !showEndingCredits && !isTyping && !replay.isReplaying}
         onRequested={(cost) => setEnergy((prev) => Math.max(0, prev - cost))}
       />
 
