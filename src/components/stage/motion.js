@@ -20,10 +20,15 @@ export const DUR = Object.freeze({
   emoCross: 0.17, // 감정 연출이 붙는 표정 교체
   enter: 0.7, // 방 입장 때 캐릭터
   hold: 1.25, // 관계 변화 칩이 머무는 시간
+  crack: 0.42, // 속마음 말풍선이 깨지기 전 흔들림
+  waitSwap: 1.15, // 대기 문구가 바뀌는 간격
 });
 
 /** 끝없이 도는 것의 한 바퀴 길이(초). 모션 줄이기에서는 돌리지 않는다. */
-export const LOOP = Object.freeze({ breath: 5.2 });
+export const LOOP = Object.freeze({ breath: 5.2, float: 3.2, dot: 1.1 });
+
+/** 글자가 하나씩 찍히는 간격(ms). 운영 대사창 값 그대로. */
+export const TYPE_MS = Object.freeze({ line: 30, event: 50, thought: 35 });
 
 /** 이징 (cubic-bezier 배열 — framer-motion transition.ease에 그대로 넣는다). */
 export const EASE = Object.freeze({
@@ -46,7 +51,7 @@ export const SPRING = Object.freeze({
 });
 
 /** 차례로 등장하는 간격(초). */
-export const STAGGER = Object.freeze({ list: 0.055, choice: 0.07, reward: 0.22 });
+export const STAGGER = Object.freeze({ list: 0.055, choice: 0.07, reward: 0.22, gain: 0.3 });
 
 /** 자주 쓰는 전이 묶음. */
 export const TRANSITION = Object.freeze({

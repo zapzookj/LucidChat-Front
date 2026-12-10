@@ -220,6 +220,8 @@ const CharacterDisplay = ({
   // [채팅 무대 2단계] 새 감정 연출(몸짓 1회 + 기호 + 무대 빛). 기본 꺼짐 — 채팅 화면만 플래그로 켠다.
   //   극장은 넘기지 않는다(토큰·기본 부품만 — aichat docs/70 결정 ⑥).
   stageFx = false,
+  // [채팅 무대 4단계] 페이지가 연출 훅을 쥐고 있으면 그것을 쓴다(무대 빛을 배경 바로 위에 깔기 위해). 없으면 스스로 만든다.
+  stagePerf = null,
 }) => {
   const assetDir = useMemo(() => deriveAssetDir(defaultImageUrl), [defaultImageUrl]);
   const ownedExpressionUrl = typeof expressionImageUrl === "string" && assetDir && expressionImageUrl.startsWith(`${assetDir}/default_`) ? expressionImageUrl : null;
@@ -233,7 +235,8 @@ const CharacterDisplay = ({
   const isMainActive = !isNpcActive;
   // NPC와 나란히 서는 배치는 종전 그대로 둔다(2단계 범위 밖).
   const castV2 = stageFx && !hasNpc && hasCharacter;
-  const perf = useEmotionPerformance({ emotion, mode: castV2 ? "full" : "off" });
+  const ownPerf = useEmotionPerformance({ emotion, mode: castV2 && !stagePerf ? "full" : "off" });
+  const perf = stagePerf || ownPerf;
   const castFallbacks = ownedExpressionUrl
     ? [defaultImageUrl].filter(Boolean)
     : [resolveCharacterImage(characterSlug, defaultOutfit || "MAID", emotion, assetDir)];
@@ -268,7 +271,7 @@ const CharacterDisplay = ({
         className="absolute inset-0 flex items-end justify-center"
       >
 
-      {castV2 && <StageTint perf={perf} />}
+      {castV2 && !stagePerf && <StageTint perf={perf} />}
 
       {(hasCharacter || hasNpc) && !castV2 && (
       <motion.div animate={{ opacity: hasNpc && isNpcActive ? 0.3 : 1 }} transition={{ duration: 0.5 }}>

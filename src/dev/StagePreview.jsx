@@ -5,6 +5,7 @@ import { Button, IconButton, Chip, Notice, JobCard, Overlay } from "../component
 import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../components/stage/cast";
 import CharacterDisplay from "../components/CharacterDisplay";
 import { TopBar, MenuSheet } from "../components/stage/system";
+import { StageDialogue, ThoughtBubble } from "../components/stage/dialogue";
 
 // 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
 const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${emo.toLowerCase()}.png`;
@@ -12,6 +13,90 @@ const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${em
 // public/__dev/noa/ 에 복사해 두면 보인다(없으면 포스터도 영상도 뜨지 않는다).
 const NOA = ["NEUTRAL", "THINKING", "JOY", "TROUBLED", "GUIDE"];
 const NOA_FAMILY = { NEUTRAL: "NEUTRAL", THINKING: "DUMBFOUNDED", JOY: "JOY", TROUBLED: "SAD", GUIDE: "RELAX" };
+
+/** 4단계 — 대화 층. 실제 화면은 페이지 상태를 넘긴다. 여기서는 가짜 턴을 돌린다. */
+const DEMO_SCENES = [
+  { dialogue: "어서 오세요, 주인님. 오늘은 조금 늦으셨네요.", narration: "아이리가 찻잔을 내려놓고 고개를 든다.", emotion: "NEUTRAL" },
+  { dialogue: "정말요? 그렇게 말씀해 주시니까… 조금 부끄럽네요.", narration: "귀 끝이 살짝 붉어진다.", emotion: "SHY" },
+  { dialogue: "그럼 오늘은 제가 좋아하는 홍차를 내올게요. 기다려 주실 거죠?", narration: "", emotion: "JOY" },
+];
+function DialogueDemo() {
+  const [mobile, setMobile] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const [queue, setQueue] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const [sent, setSent] = useState("");
+  const [energy, setEnergy] = useState(12);
+  const [boost, setBoost] = useState(false);
+  const [changes, setChanges] = useState(null);
+  const [thought, setThought] = useState({ has: false, unlocked: false });
+  const [event, setEvent] = useState(false);
+  const scene = event ? { isEvent: true, narration: "창밖으로 첫눈이 내리기 시작한다." } : DEMO_SCENES[idx];
+  const perf = useEmotionPerformance({ emotion: scene.emotion || "NEUTRAL", mode: "full" });
+  const send = (text) => {
+    setSent(text); setTyping(true); setChanges(null); setThought({ has: false, unlocked: false });
+    setEnergy((e) => e - (boost ? 5 : 1));
+    setTimeout(() => {
+      setTyping(false); setIdx(1); setQueue(1);
+      setChanges([{ key: "affection", value: 4 }, { key: "intimacy", value: 2 }, { key: "trust", value: -1 }]);
+      setThought({ has: true, unlocked: false });
+    }, 3600);
+  };
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">대화 층 (4단계)</h2>
+      <div className="flex flex-wrap gap-2">
+        <Chip selected={mobile} onClick={() => setMobile((v) => !v)}>모바일 폭</Chip>
+        <Chip onClick={() => send("오늘 머리 예쁘게 했네.")}>한 턴 보내기</Chip>
+        <Chip onClick={() => setChanges([{ key: "affection", value: 3 }, { key: "playfulness", value: 1 }])}>관계 변화</Chip>
+        <Chip selected={thought.has && !thought.unlocked} onClick={() => setThought({ has: true, unlocked: false })}>속마음 말풍선</Chip>
+        <Chip selected={boost} onClick={() => setBoost((v) => !v)}>부스트</Chip>
+        <Chip selected={energy <= 0} onClick={() => setEnergy((e) => (e > 0 ? 0 : 12))}>에너지 0</Chip>
+        <Chip selected={event} onClick={() => setEvent((v) => !v)}>사건 장면</Chip>
+        <Chip onClick={() => { setIdx(0); setQueue(0); setSent(""); setChanges(null); setThought({ has: false, unlocked: false }); setEvent(false); }}>처음으로</Chip>
+      </div>
+      <div
+        data-testid="dialogue-stage"
+        className="relative mx-auto overflow-hidden rounded-st-2 border border-stage-line"
+        style={{ height: 620, width: mobile ? 375 : "100%", background: "linear-gradient(180deg,#3d4470,#8a6f9a 60%,#c99a8a)" }}
+      >
+        <StageTint perf={perf} />
+        <div className="absolute inset-0 flex items-end justify-center">
+          <CastSlot source={{ kind: "png", url: SPRITE(scene.emotion || "NEUTRAL") }} alt="아이리" perf={perf} className="h-[92%]" />
+          <ThoughtBubble
+            mobile={mobile}
+            visible={thought.has && !thought.unlocked}
+            unlocked={thought.unlocked}
+            onUnlock={() => { setThought({ has: true, unlocked: true }); setEnergy((e) => e - 1); }}
+          />
+        </div>
+        <StageDialogue
+          mobile={mobile}
+          characterName="아이리"
+          nickname="종원"
+          scene={scene}
+          isTyping={typing}
+          onSend={send}
+          energy={energy}
+          hasNextScene={queue > 0}
+          onNextScene={() => { if (event) { setEvent(false); return; } setIdx(2); setQueue(0); }}
+          boostMode={boost}
+          emotion={scene.emotion}
+          statChanges={changes}
+          innerThought="…머리 바꾼 거, 알아봐 주셨어. 어떡하지, 얼굴이 뜨거워."
+          thoughtUnlocked={thought.unlocked}
+          topicConcluded={idx === 2}
+          onRequestDirector={() => setEvent(true)}
+          onOpenStatusPanel={() => {}}
+          onOpenStore={() => setEnergy(30)}
+          lastUserText={sent}
+          nameColor={perf.color}
+          statusLabel="지인"
+        />
+      </div>
+    </section>
+  );
+}
 
 /** 3단계 — 상단 바와 메뉴. 실제 화면은 페이지의 상태·핸들러를 넘긴다. 여기서는 가짜 값으로 돌린다. */
 function SystemDemo() {
@@ -255,6 +340,7 @@ export default function StagePreview() {
           </div>
         </section>
 
+        <DialogueDemo />
         <SystemDemo />
         <CastDemo />
         <WiredDemo />

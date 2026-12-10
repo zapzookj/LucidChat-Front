@@ -19,7 +19,7 @@ import { IconButton } from "../ui";
  *   whoLabel                   알약의 화면 읽기용 이름 (예: "아이리 프로필 보기")
  *   whoOpen                    알약이 여는 패널이 지금 열려 있는지. 열려 있을 때 누르면 닫힌 채로 둔다
  *                              (그 패널들은 바깥을 누르면 스스로 닫힌다 — 다시 열어 버리면 깜빡인다)
- *   energy, onOpenEnergy       에너지 수치 · 누르면 충전(상점)
+ *   energy, onOpenEnergy       에너지 수치 · 누르면 충전(상점). paidEnergy가 있으면 "충전분 N"을 이름에 읽어 준다
  *   onOpenHistory              지난 대화 (모바일에서는 메뉴 안에만 둔다)
  *   onOpenMenu, menuDot        메뉴 · 점 표시(시크릿 켜짐 등)
  */
@@ -35,6 +35,7 @@ export default function TopBar({
   whoLabel,
   whoOpen,
   energy,
+  paidEnergy = 0,
   onOpenEnergy,
   onOpenHistory,
   onOpenMenu,
@@ -92,8 +93,8 @@ export default function TopBar({
           type="button"
           {...pressable(false)}
           onClick={onOpenEnergy}
-          aria-label={`에너지 ${energy} · 충전하기`}
-          title="에너지 충전"
+          aria-label={`에너지 ${energy}${paidEnergy > 0 ? ` (충전분 ${paidEnergy} 포함)` : ""} · 충전하기`}
+          title={paidEnergy > 0 ? `에너지 ${energy} · 그중 충전분 ${paidEnergy}` : "에너지 충전"}
           className={`pointer-events-auto flex-none flex items-center gap-1 min-h-st-tap px-3 rounded-full font-bold text-st-ui text-stage-warn ${GLASS} ${FOCUS}`}
         >
           <Zap size={15} fill="currentColor" strokeWidth={0} aria-hidden="true" />

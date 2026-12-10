@@ -10,6 +10,8 @@ import api from "../api/axios";
 import CharacterDisplay, { resolveCharacterImage } from "../components/CharacterDisplay";
 import { isStageEnabled } from "../components/stage/flags";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
+import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
+import { StageTint, useEmotionPerformance, specOf } from "../components/stage/cast";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
 import AudioEngine from "../components/AudioEngine";
@@ -79,6 +81,9 @@ const ChatPage = () => {
   const { isMobile } = useDeviceProfile();
   // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
   const stageUi = isStageEnabled();
+  // [채팅 무대 4단계] 대화 층·속마음 말풍선을 새 것으로. 받는 값은 같다(새 것만 쓰는 값은 종전 컴포넌트가 무시한다).
+  const DialogueComp = stageUi ? StageDialogue : DialogueBox;
+  const ThoughtBubbleComp = stageUi ? StageThoughtBubble : InnerThoughtBubble;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [roomInfo, setRoomInfo] = useState(null);
@@ -2584,6 +2589,19 @@ const ChatPage = () => {
     }
   }, [roomId, historyPage, hasMoreHistory, historyLoading, expandLogWithScenes]);
 
+  // ━━━ [채팅 무대 4단계] 무대 연출(감정 몸짓·기호·빛)을 페이지가 쥔다 — 빛을 배경 바로 위에 깔고, 이름표가 같은 감정색을 쓴다 ━━━
+  const stageNpc = replayView ? replayView.npcSpeaker : npcSpeaker;
+  const stagePerf = useEmotionPerformance({
+    emotion: replayView ? replayView.emotion : displayedEmotion,
+    mode: stageUi && !stageNpc ? "full" : "off", // CharacterDisplay의 castV2와 같은 조건(슬러그가 비면 그쪽이 기본 캐릭터를 세운다)
+  });
+  // 방금 내가 보낸 말 — 과거 장면을 다시 볼 때는 보이지 않는다
+  const stageLastUserText = useMemo(() => {
+    if (!stageUi || replayView) return "";
+    const last = messages.findLast?.((m) => m.role === 'USER');
+    return last?.cleanContent || "";
+  }, [stageUi, replayView, messages]);
+
   if (entryLoadError || !roomInfo || (isLoading && introStep !== 'door')) {
     return <EntryPreparation error={entryLoadError} onRetry={() => window.location.reload()} onLeave={() => navigate('/')} />;
   }
@@ -2603,6 +2621,7 @@ const ChatPage = () => {
            씬 컨텍스트에 그 시점의 배경 URL이 없으므로 정적 경로로 떨어뜨리는 것이 최선이다. */
         dynamicBackgroundUrl={replayView ? null : dynamicBackgroundUrl}
       />
+      {stageUi && <StageTint perf={stagePerf} />}
 
       {/* [Phase 4] Audio Engine (BGM + Ambience + SFX) */}
       <AudioEngine 
@@ -2647,6 +2666,7 @@ const ChatPage = () => {
             : (currentSpeaker !== null && currentSpeaker !== roomInfo?.characterName)}
           portrait={isMobile}
           stageFx={stageUi}
+          stagePerf={stageUi ? stagePerf : null}
         />
 
         {/* [docs/09 A-2+A-3] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩 무대를 덮고,
@@ -2656,7 +2676,8 @@ const ChatPage = () => {
         {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} belowBar={stageUi} />}
 
         {/* [Phase 5.5-IT] 속마음 말풍선 — CharacterDisplay 위에 오버레이 */}
-        <InnerThoughtBubble
+        <ThoughtBubbleComp
+          mobile={isMobile}
           visible={hasInnerThought && !thoughtUnlocked}
           onUnlock={handleUnlockInnerThought}
           isUnlocking={isUnlockingThought}
@@ -2766,7 +2787,10 @@ const ChatPage = () => {
       {/* [2026-08-07 디오라마 이식] 리플레이 컨트롤 — 루트 레벨 마운트(딤 z-10 < 대사창 z-20 < 컨트롤 z-30) */}
       <SceneReplayOverlay replay={replay} portrait={isMobile} />
 
-      {introStep === 'none' && <DialogueBox
+      {introStep === 'none' && <DialogueComp
+        lastUserText={stageLastUserText}
+        nameColor={specOf(replayView ? replayView.emotion : displayedEmotion).color}
+        statusLabel={statusKo(roomInfo?.statusLevel || "STRANGER")}
         voice={{ ...voice, sceneIndex: voiceScene?.sceneIndex }}
         mobile={isMobile}
         characterName={roomInfo?.characterName}
@@ -3153,6 +3177,7 @@ const ChatPage = () => {
           whoOpen={showProfile}
           onOpenWho={roomInfo?.characterId ? () => { sfx.click(); setShowProfile(true); } : undefined}
           energy={energy}
+          paidEnergy={paidEnergy}
           onOpenEnergy={() => { sfx.click(); setStoreInitialTab("energy"); setShowStore(true); }}
           onOpenHistory={() => setShowHistory(true)}
           onOpenMenu={() => { sfx.wooshLight(); setShowSettings(true); }}
