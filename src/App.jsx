@@ -16,6 +16,7 @@ import StoryTab from "./pages/lobby/StoryTab";
 import ArchiveTab from "./pages/lobby/ArchiveTab";
 import FirstMeetPage from "./pages/lobby/FirstMeetPage";
 import { savePendingAction } from "./utils/postLogin";
+import RouteErrorBoundary from "./components/RouteErrorBoundary";
 
 // [채팅 무대 1단계] 로비 밖 화면은 들어갈 때 불러온다 (aichat docs/70 M-4).
 //   채팅 두 화면은 로비가 뜬 뒤 한가할 때 미리 받아 두어, 방에 들어갈 때 빈 화면이 끼지 않게 한다.
@@ -72,9 +73,27 @@ function App() {
   //   SDK(index.html의 iamport.js)가 늦게 뜨는 경우를 위해 결제 직전에도 방어적으로 재시도한다.
   useEffect(() => { initPortOne(); }, []);
 
+  // [채팅 무대 1단계] 배포로 조각 파일 이름이 바뀌어 못 받으면 한 번만 새로 고친다(탭당 1회).
+  useEffect(() => {
+    const onPreloadError = (event) => {
+      try {
+        if (window.sessionStorage.getItem("lc.chunk-reload")) return;
+        window.sessionStorage.setItem("lc.chunk-reload", "1");
+      } catch { return; }
+      event.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    return () => window.removeEventListener("vite:preloadError", onPreloadError);
+  }, []);
+
   // [채팅 무대 1단계] 채팅 화면 조각 미리 받기 — 첫 화면을 그린 뒤 한가할 때.
   useEffect(() => {
-    const warm = () => { loadChatPage().catch(() => {}); loadChatPageV2().catch(() => {}); };
+    const warm = () => {
+      if (navigator.connection?.saveData) return; // 데이터 절약 모드에서는 미리 받지 않는다
+      loadChatPage().catch(() => {});
+      loadChatPageV2().catch(() => {});
+    };
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(warm, { timeout: 4000 });
       return () => window.cancelIdleCallback?.(id);
@@ -86,6 +105,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user"><BrowserRouter>
       <AuthProvider>
+        <RouteErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
           {import.meta.env.DEV && <Route path="/__design" element={<Suspense fallback={null}><DesignReviewPage /></Suspense>} />}
@@ -217,6 +237,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </RouteErrorBoundary>
       </AuthProvider>
     </BrowserRouter></MotionConfig>
   );
