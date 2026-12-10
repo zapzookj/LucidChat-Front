@@ -64,6 +64,7 @@ import useSceneIllustrations from "../hooks/useSceneIllustrations";
 import SceneIllustrationStage from "../components/SceneIllustrationStage";
 // [2026-07-31 에픽 B] 씬 일러 수동 요청 FAB — 유저 트리거 전용(5에너지, 실패 자동 환불)
 import SceneRequestButton from "../components/SceneRequestButton";
+import { localStatDeltas } from "../utils/statDeltas";
 import { SceneDock, SceneLayer } from "../components/stage/scene";
 // [Scene-Polish A] 인트로 나레이션 마지막 문장 재사용 + 주격 조사 유틸 (V1/V2 공유)
 import { extractLastSentence, subjectJosa } from "../utils/dialogueSanitizer";
@@ -802,7 +803,7 @@ const ChatPage = () => {
    * - 나레이션 포함 (*narration*)
    * - speaker 태깅 (NPC면 role='NPC')
    */
-  const buildHistoryEntries = useCallback((scenes, resLogId, resHasThought) => {
+  const buildHistoryEntries = useCallback((scenes, resLogId, resHasThought, statDeltas = null) => {
     if (!scenes || scenes.length === 0) return [];
     return scenes.map((s, i) => {
       const speakerName = s.speaker || roomInfo?.characterName || "캐릭터";
@@ -816,6 +817,7 @@ const ChatPage = () => {
         speaker: speakerName,
         logId: (i === scenes.length - 1) ? (resLogId || null) : null,
         parentLogId: resLogId || s.parentLogId || null,  // [Bug Fix #1] 모든 씬에 원본 logId 공유 — 일괄 삭제용
+        statDeltas: (i === scenes.length - 1) ? statDeltas : null, // [aichat docs/70 M-15]
         sceneIndex: i,
         hasInnerThought: (i === scenes.length - 1) ? !!resHasThought : false,
         thoughtUnlocked: false,
@@ -893,6 +895,8 @@ const ChatPage = () => {
             time: scene.time ?? null,
             // [Scene-Polish C] 방 내 절대 서수 — 히스토리 씬 마커 매핑 키 (씬별 분리돼도 원본 로그 서수 공유)
             ordinal: log.ordinal ?? null,
+            // [aichat docs/70 M-15] 턴별 관계 변화 — 한 기록이 여러 장면으로 갈리므로 마지막 장면에만 단다
+            statDeltas: i === scenes.length - 1 ? (log.statDeltas || null) : null,
           };
         });
       } catch (e) {
@@ -1805,7 +1809,7 @@ const ChatPage = () => {
         }
  
         // ── [Phase 5.5-Fix] 히스토리 추가 (통합 — 이벤트/일반 구분 없음) ──
-        const entries = buildHistoryEntries(scenes, resLogId, resHasThought);
+        const entries = buildHistoryEntries(scenes, resLogId, resHasThought, localStatDeltas(characterStats, newStats));
         if (entries.length > 0) {
           setMessages(prev => [...prev, ...entries]);
         }
@@ -2291,7 +2295,7 @@ const ChatPage = () => {
           // [Phase 5.5-Fix] 히스토리: 시스템 나레이션 + 씬별 분리 (통합)
           const entries = [
             { role: 'SYSTEM', cleanContent: "시간이 흘렀다..." },
-            ...buildHistoryEntries(scenes, resLogId, resHasThought),
+            ...buildHistoryEntries(scenes, resLogId, resHasThought, localStatDeltas(characterStats, newStats)),
           ];
           setMessages(prev => [...prev, ...entries]);
 

@@ -213,7 +213,7 @@ const DEMO_PROFILE = {
 };
 const DEMO_LOG = [
   { role: "SYSTEM", logId: 1, cleanContent: "아이리가 찻잔을 내려놓고 고개를 든다." },
-  { role: "ASSISTANT", logId: 2, cleanContent: "어서 오세요. 오늘은 조금 늦으셨네요.", hasInnerThought: true, thoughtUnlocked: true, innerThought: "기다린 건 아니지만… 조금 걱정했어." },
+  { role: "ASSISTANT", logId: 2, cleanContent: "어서 오세요. 오늘은 조금 늦으셨네요.", statDeltas: [{ characterId: null, characterName: null, changes: { affection: 4, intimacy: 2, trust: -1 } }], hasInnerThought: true, thoughtUnlocked: true, innerThought: "기다린 건 아니지만… 조금 걱정했어." },
   { role: "USER", logId: 3, cleanContent: "미안, 오는 길에 꽃을 좀 샀어." },
   { role: "NPC", logId: 4, speaker: "집사", cleanContent: "*헛기침을 한다*\n아가씨, 손님이 오셨습니다." },
   { role: "USER", logId: 5, cleanContent: "*꽃다발을 내민다* 이거, 받아 줘." },

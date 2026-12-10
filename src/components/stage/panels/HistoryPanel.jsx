@@ -1,6 +1,8 @@
 import { Fragment, useState } from "react";
 import { Clapperboard, Flag, Play, Sparkles, ThumbsDown, ThumbsUp, Trash2, Zap } from "lucide-react";
 import { Button, IconButton, Overlay } from "../ui";
+import { DOWN_COLOR, statMeta } from "../dialogue/statMeta";
+import { flattenStatDeltas } from "../../../utils/statDeltas";
 
 /**
  * [채팅 무대 5단계] 지난 대화 — 운영 "지난 대화 기록" 옆 패널의 무대판.
@@ -229,6 +231,8 @@ export default function HistoryPanel({
             );
           }
           // 자유 채팅에서 이어 온 기록과 이 세계의 기록 사이에 한 번 긋는다(운영 스토리 지난 대화와 같은 자리 · 같은 문구).
+          // 이 턴에 달라진 관계(서버가 2026-12 이후 기록에만 남긴다 — 그 전 기록에는 없다)
+          const deltas = flattenStatDeltas(msg.statDeltas);
           const carried = !msg.imported && idx > 0 && messages[idx - 1]?.imported;
           return (
             <Fragment key={msg.logId != null ? `h-${msg.logId}-${dupe}` : `x-${idx}`}>
@@ -240,6 +244,25 @@ export default function HistoryPanel({
                 </p>
               ) : null}
               {row}
+              {deltas.length ? (
+                <p data-stage="history-deltas" className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-1 text-st-meta">
+                  <span className="sr-only">이때 달라진 관계: </span>
+                  {deltas.map((d, di) => (
+                    <span key={di} className="inline-flex flex-wrap items-center gap-1.5">
+                      {d.name ? <b className="font-bold text-stage-tx1">{d.name}</b> : null}
+                      {d.items.map((c) => {
+                        const up = c.value > 0;
+                        const color = up ? statMeta(c.key).color : DOWN_COLOR;
+                        return (
+                          <span key={c.key} className="rounded-full border px-2 py-0.5 font-bold tabular-nums" style={{ color, borderColor: `${color}55`, background: `${color}14` }}>
+                            {statMeta(c.key).label} {up ? "+" : "−"}{Math.abs(c.value)}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ))}
+                </p>
+              ) : null}
               {markers}
             </Fragment>
           );

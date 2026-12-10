@@ -36,6 +36,7 @@ import LocationTransition from "../components/LocationTransition";
 import useSceneIllustrations from "../hooks/useSceneIllustrations";
 import SceneIllustrationStage from "../components/SceneIllustrationStage";
 import SceneRequestButton from "../components/SceneRequestButton";
+import { localStatDeltas } from "../utils/statDeltas";
 import { SceneDock, SceneLayer } from "../components/stage/scene";
 // [Scene-Polish A] 인트로 나레이션 마지막 문장 재사용 + 주격 조사 유틸 (V1/V2 공유)
 import { extractLastSentence, subjectJosa } from "../utils/dialogueSanitizer";
@@ -1050,6 +1051,7 @@ const ChatPage = () => {
         speaker: sys ? null : (s.speaker || null),
         logId: (i === scenes.length - 1) ? (resLogId || null) : null,
         parentLogId: resLogId || s.parentLogId || null,  // [Bug Fix #1] 모든 씬에 원본 logId 공유 — 일괄 삭제용
+        statDeltas: (i === scenes.length - 1) ? (ctx?.statDeltas || null) : null, // [aichat docs/70 M-15]
         sceneIndex: i,
         hasInnerThought: (i === scenes.length - 1) ? !!resHasThought : false,
         thoughtUnlocked: false,
@@ -1117,6 +1119,8 @@ const ChatPage = () => {
             ordinal: log.ordinal ?? null,
             // [docs/55 Carry-Over] 자유 모드에서 이식된 로그 — 구분선·오프닝 판정이 씬 단위로도 보이게 전파
             imported: !!log.imported,
+            // [aichat docs/70 M-15] 턴별 관계 변화 — 한 기록이 여러 장면으로 갈리므로 마지막 장면에만 단다
+            statDeltas: i === scenes.length - 1 ? (log.statDeltas || null) : null,
           };
           if (ctxIsV2) {
             // [E-1 A-2] V2: 시스템 씬 판정 — 백엔드 권위값(scene.isSystem) 우선, 없으면(레거시 로그) speaker 유무로 폴백.
@@ -2029,7 +2033,7 @@ const ChatPage = () => {
           // [aichat E-1.5] 인라인 복제를 공용 빌더로 치환 — parentLogId가 빠져 있어
           //   라이브 세션의 멀티씬을 일괄 삭제할 수 없었다(새로고침 후엔 됐다).
           //   3중 복제를 남기면 이런 필드 누락이 계속 갈린다.
-          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot });
+          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot, statDeltas: data?.statDeltas || null });
           // [aichat E-1.5] SYSTEM 씬은 **narration만** 남는다 — buildHistoryEntries가
           //   sys일 때 cleanContent를 narration으로만 채우고 dialogue는 버린다.
           //   복원 경로(expandLogWithScenes)와 같은 규칙이다. 종전 주석은 'dialogue만 보이게'라고
@@ -2176,7 +2180,7 @@ const ChatPage = () => {
         // 메시지 히스토리 갱신
         if (scenes && scenes.length > 0) {
           // [aichat E-1.6a/6c/6d] 액션도 공용 빌더로 — NPC 오분류·감정 유실·parentLogId 누락 동시 해소.
-          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot });
+          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot, statDeltas: data?.statDeltas || null });
           setMessages(prev => [...prev, ...entries]);
         }
 
@@ -2323,7 +2327,7 @@ const ChatPage = () => {
         if (!firstSceneReceived && scenes?.length) receiveFirstScene(scenes[0]);
         if (scenes && scenes.length > 0) {
           // [aichat E-1.6b/6c/6d] 오프닝도 공용 빌더로 — NPC 3축·emotionTag·parentLogId가 전부 빠져 있었다.
-          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot });
+          const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { heroines: heroinesSnapshot, statDeltas: data?.statDeltas || null });
           setMessages(prev => [...prev, ...entries]);
         }
         if (scenes && scenes.length > 1) {
@@ -2768,7 +2772,7 @@ const ChatPage = () => {
         }
  
         // ── [Phase 5.5-Fix] 히스토리 추가 (통합 — 이벤트/일반 구분 없음) ──
-        const entries = buildHistoryEntries(scenes, resLogId, resHasThought);
+        const entries = buildHistoryEntries(scenes, resLogId, resHasThought, { statDeltas: localStatDeltas(characterStats, newStats) });
         if (entries.length > 0) {
           setMessages(prev => [...prev, ...entries]);
         }
@@ -3250,7 +3254,7 @@ const ChatPage = () => {
           // [Phase 5.5-Fix] 히스토리: 시스템 나레이션 + 씬별 분리 (통합)
           const entries = [
             { role: 'SYSTEM', cleanContent: "시간이 흘렀다..." },
-            ...buildHistoryEntries(scenes, resLogId, resHasThought),
+            ...buildHistoryEntries(scenes, resLogId, resHasThought, { statDeltas: localStatDeltas(characterStats, newStats) }),
           ];
           setMessages(prev => [...prev, ...entries]);
 
