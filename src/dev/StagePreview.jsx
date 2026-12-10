@@ -4,6 +4,7 @@ import { Menu, History, Image as ImageIcon, Volume2, Send, RotateCcw } from "luc
 import { Button, IconButton, Chip, Notice, JobCard, Overlay } from "../components/stage/ui";
 import { CastSlot, StageTint, useEmotionPerformance, EMOTIONS } from "../components/stage/cast";
 import CharacterDisplay from "../components/CharacterDisplay";
+import { TopBar, MenuSheet } from "../components/stage/system";
 
 // 그림 스탠딩은 운영 CDN의 공식 캐릭터를 그대로 쓴다(보기만 한다).
 const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${emo.toLowerCase()}.png`;
@@ -11,6 +12,73 @@ const SPRITE = (emo) => `https://assets.lucid-chat.com/characters/airi/maid_${em
 // public/__dev/noa/ 에 복사해 두면 보인다(없으면 포스터도 영상도 뜨지 않는다).
 const NOA = ["NEUTRAL", "THINKING", "JOY", "TROUBLED", "GUIDE"];
 const NOA_FAMILY = { NEUTRAL: "NEUTRAL", THINKING: "DUMBFOUNDED", JOY: "JOY", TROUBLED: "SAD", GUIDE: "RELAX" };
+
+/** 3단계 — 상단 바와 메뉴. 실제 화면은 페이지의 상태·핸들러를 넘긴다. 여기서는 가짜 값으로 돌린다. */
+function SystemDemo() {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState(undefined);
+  const [story, setStory] = useState(false);
+  const [energy, setEnergy] = useState(28);
+  const [bgm, setBgm] = useState({ playing: true, volume: 0.5 });
+  const [vo, setVo] = useState({ enabled: false, volume: 0.8 });
+  const [secret, setSecret] = useState(false);
+  const [nick, setNick] = useState("종원");
+  const [log, setLog] = useState("—");
+  const act = (t) => () => setLog(t);
+  return (
+    <section className="space-y-3">
+      <h2 className="text-st-name">상단 바 · 메뉴 (3단계)</h2>
+      <div className="flex flex-wrap gap-2">
+        <Chip selected={!story} onClick={() => setStory(false)}>자유 채팅</Chip>
+        <Chip selected={story} onClick={() => setStory(true)}>스토리</Chip>
+        <Chip onClick={() => setEnergy((e) => Math.max(0, e - 1))}>에너지 −1</Chip>
+        <Chip onClick={() => setEnergy((e) => e + 30)}>에너지 +30</Chip>
+        <Chip onClick={() => { setMode("sheet"); setOpen(true); }}>메뉴: 시트로</Chip>
+        <Chip onClick={() => { setMode("panel"); setOpen(true); }}>메뉴: 패널로</Chip>
+      </div>
+      <div data-testid="system-stage" className="relative h-[300px] overflow-hidden rounded-st-2 border border-stage-line" style={{ background: "linear-gradient(180deg,#3d4470,#8a6f9a 60%,#c99a8a)" }}>
+        <TopBar
+          onBack={act("로비로")}
+          title={story ? "벚꽃 기숙사의 봄" : "아이리"}
+          subtitle={story ? "3일차 · 저녁 · 기숙사 라운지" : "프로필 보기"}
+          avatarUrl={story ? undefined : SPRITE("NEUTRAL")}
+          whoLabel={story ? "인물 관계 보기" : "아이리 프로필 보기"}
+          onOpenWho={act(story ? "인물 관계" : "프로필")}
+          energy={energy}
+          onOpenEnergy={act("에너지 충전")}
+          onOpenHistory={act("지난 대화")}
+          onOpenMenu={() => { setMode(undefined); setOpen(true); }}
+          menuDot={secret}
+        />
+        <p className="absolute bottom-3 left-3 text-st-meta text-stage-tx1" data-testid="system-log">마지막 동작: {log}</p>
+      </div>
+      <MenuSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        forceMode={mode}
+        nav={{
+          characterName: "아이리",
+          onProfile: story ? undefined : act("프로필"),
+          relationTitle: story ? "인물 관계" : "관계 보기",
+          onRelation: act("관계"),
+          relationValue: story ? undefined : "이름을 부르는 사이",
+          onHistory: act("지난 대화"),
+          onGallery: act("그림 보관함"),
+          onAchievements: act("업적"),
+        }}
+        voice={{ mode: { available: true, enabled: vo.enabled, energyCost: 2 }, busy: false, toggle: () => setVo((v) => ({ ...v, enabled: !v.enabled })), volume: vo.volume, setVolume: (x) => setVo((v) => ({ ...v, volume: x })) }}
+        bgm={{ playing: bgm.playing, onToggle: () => setBgm((b) => ({ ...b, playing: !b.playing })), volume: bgm.volume, onVolume: (x) => setBgm((b) => ({ ...b, volume: x })) }}
+        store={{ energy, onOpen: act("상점") }}
+        secret={{ active: secret, onToggle: () => setSecret((v) => !v) }}
+        account={story
+          ? { locked: true, nickname: nick, persona: "스물넷. 조용한 편이지만 한번 마음을 열면 말이 많아진다.", personaNote: "스토리는 시작할 때의 페르소나로 고정돼요." }
+          : { nickname: nick, onNickname: setNick, onSave: act("닉네임 저장"), callName: "종원 씨", persona: "", personaEmpty: "이 대화에 적용된 소개가 없어요.", onRefreshPersona: act("페르소나 적용"), personaNote: "대화는 그대로 두고 페르소나만 지금 프로필로 바꿉니다." }}
+        footer={story ? { onRestart: act("다시 시작") } : { onLogout: act("로그아웃") }}
+      />
+      <p className="text-st-meta text-stage-tx2">부스트 줄은 서버를 부르므로 미리보기에서는 뺐다.</p>
+    </section>
+  );
+}
 
 /** 운영 채팅 화면이 쓰는 CharacterDisplay에 플래그(stageFx)를 켰을 때 — 자리·크기가 종전과 같은지 본다. */
 function WiredDemo() {
@@ -187,6 +255,7 @@ export default function StagePreview() {
           </div>
         </section>
 
+        <SystemDemo />
         <CastDemo />
         <WiredDemo />
 

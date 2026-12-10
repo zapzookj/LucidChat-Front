@@ -18,7 +18,7 @@ import { ChevronLeft, ChevronRight, Loader2, ImageOff, EyeOff, Images } from "lu
  * @param {object} props.stage    useSceneIllustrations 훅 반환값
  * @param {boolean} props.portrait 모바일 세로 — 랜드스케이프(1344×768) 일러를 레터박스(object-contain)로
  */
-export default function SceneIllustrationStage({ stage, portrait = false }) {
+export default function SceneIllustrationStage({ stage, portrait = false, belowBar = false }) {
   if (!stage || !stage.hasAnyScene) return null;
 
   const {
@@ -107,7 +107,7 @@ export default function SceneIllustrationStage({ stage, portrait = false }) {
       <div className="absolute inset-x-0 top-0 h-24 pointer-events-none bg-gradient-to-b from-black/45 to-transparent" />
 
       {/* ── [A-2] 턴 인디케이터 + 과거 열람 복귀 ── */}
-      <div className="absolute top-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2">
+      <div className={`absolute ${belowBar ? "top-[4.5rem]" : "top-5"} left-1/2 -translate-x-1/2 z-10 flex items-center gap-2`}>{/* belowBar: 새 상단 바(채팅 무대 3단계) 아래로 내린다 */}
         <div className={`rounded-full backdrop-blur-md border px-3 py-1 text-[11px] tabular-nums tracking-widest shadow-lg transition-colors ${
           isViewingPast
             ? "bg-amber-500/15 border-amber-400/40 text-amber-200"

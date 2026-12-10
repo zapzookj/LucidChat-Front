@@ -7,8 +7,9 @@ import { getIntroVideo } from "../utils/introPresentation";
 import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
-import CharacterDisplay from "../components/CharacterDisplay";
+import CharacterDisplay, { resolveCharacterImage } from "../components/CharacterDisplay";
 import { isStageEnabled } from "../components/stage/flags";
+import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
 import AudioEngine from "../components/AudioEngine";
@@ -76,6 +77,8 @@ const ChatPage = () => {
 
   // [Phase B · 단계3] 폼팩터 프로필 + 모바일 오버플로 메뉴 상태 (프리젠테이션 전용)
   const { isMobile } = useDeviceProfile();
+  // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
+  const stageUi = isStageEnabled();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [roomInfo, setRoomInfo] = useState(null);
@@ -2643,14 +2646,14 @@ const ChatPage = () => {
             ? !!replayView.npcSpeaker
             : (currentSpeaker !== null && currentSpeaker !== roomInfo?.characterName)}
           portrait={isMobile}
-          stageFx={isStageEnabled()}
+          stageFx={stageUi}
         />
 
         {/* [docs/09 A-2+A-3] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩 무대를 덮고,
             씬이 없는 방(백엔드 플래그 off/기존 방)은 null 렌더로 기존 무대 그대로.
             속마음 버블·HUD·DialogueBox(z-20)는 이 레이어 위에서 그대로 동작.
             [리플레이] 리플레이 중엔 언마운트 — 스탠딩 재현이 주인공(일러는 마커 썸네일로 점프). */}
-        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} />}
+        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} belowBar={stageUi} />}
 
         {/* [Phase 5.5-IT] 속마음 말풍선 — CharacterDisplay 위에 오버레이 */}
         <InnerThoughtBubble
@@ -2684,10 +2687,10 @@ const ChatPage = () => {
 
 
       <VoiceConfirmDialog voice={voice} />
-      {isMobile && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
+      {isMobile && !stageUi && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
       {/* Top Buttons */}
       {/* [Phase B · 단계3] 데스크톱은 기존 클러스터 그대로, 모바일은 ⋯ 오버플로 → 메뉴 시트 */}
-      {isMobile ? (
+      {stageUi ? null : isMobile ? (
         <button
           onClick={() => { sfx.wooshLight(); setMobileMenuOpen(true); }}
           aria-label="메뉴"
@@ -2820,7 +2823,7 @@ const ChatPage = () => {
       />
 
       {/* [Phase B · 단계3] 모바일 오버플로 메뉴 시트 — 기존 상태/핸들러만 호출 */}
-      {isMobile && (
+      {isMobile && !stageUi && (
         <StoryV2MobileMenuSheet
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
@@ -3124,6 +3127,7 @@ const ChatPage = () => {
       </AnimatePresence>
 
       {/* [Phase 4 Fix] 로비 복귀 버튼 */}
+      {!stageUi && (
       <button
         onClick={() => navigate("/")}
         className="absolute top-6 left-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/40 backdrop-blur-md hover:bg-white/15 transition border border-white/10 shadow-lg group"
@@ -3132,10 +3136,66 @@ const ChatPage = () => {
         <ChevronLeft size={18} className="text-white/70 group-hover:text-white transition" />
         <span className="text-xs text-white/50 group-hover:text-white/80 transition hidden sm:inline">Lobby</span>
       </button>
+      )}
+
+
+      {/* ═══ [채팅 무대 3단계] 상단 바 + 메뉴 — ?stage=1 일 때만. 기존 상태·핸들러를 그대로 부른다 ═══ */}
+      {stageUi && introStep !== 'door' && (
+        <StageTopBar
+          mobile={isMobile}
+          onBack={() => navigate("/")}
+          title={roomInfo?.characterName}
+          subtitle="프로필 보기"
+          whoLabel={`${roomInfo?.characterName || "캐릭터"} 프로필 보기`}
+          avatarUrl={/^https?:\/\//i.test(roomInfo?.defaultImageUrl || "")
+            ? roomInfo.defaultImageUrl
+            : resolveCharacterImage(roomInfo?.characterSlug, roomInfo?.defaultOutfit, "NEUTRAL")}
+          whoOpen={showProfile}
+          onOpenWho={roomInfo?.characterId ? () => { sfx.click(); setShowProfile(true); } : undefined}
+          energy={energy}
+          onOpenEnergy={() => { sfx.click(); setStoreInitialTab("energy"); setShowStore(true); }}
+          onOpenHistory={() => setShowHistory(true)}
+          onOpenMenu={() => { sfx.wooshLight(); setShowSettings(true); }}
+          menuDot={!!roomInfo?.secretModeActive}
+        />
+      )}
+      {stageUi && (
+        <StageMenuSheet
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          nav={{
+            characterName: roomInfo?.characterName,
+            onProfile: roomInfo?.characterId ? () => setShowProfile(true) : undefined,
+            onRelation: () => setShowStatusPanel(true),
+            relationValue: dynamicRelationTag || undefined,
+            onHistory: () => setShowHistory(true),
+            onGallery: () => setShowIllustGallery(true),
+            onAchievements: () => setShowAchievements(true),
+          }}
+          voice={voice}
+          bgm={{ playing: isBgmPlaying, onToggle: toggleBgm, volume: bgmVolume, onVolume: setBgmVolume }}
+          boost={{ on: boostMode, isSubscriber, onToggle: (v) => setBoostMode(v), onOpenStore: () => { setStoreInitialTab("pass"); setShowStore(true); } }}
+          store={{ energy, onOpen: (tab) => { setStoreInitialTab(tab); setShowStore(true); } }}
+          secret={{ active: !!roomInfo?.secretModeActive, onToggle: () => (roomInfo?.secretModeActive ? toggleSecretMode() : setShowSecretFlow(true)) }}
+          account={{
+            nickname: userInfo.nickname,
+            onNickname: (v) => setUserInfo({ ...userInfo, nickname: v }),
+            onSave: handleUpdateProfile,
+            saving: isSavingProfile,
+            callName: roomInfo?.userNickname,
+            persona: roomPersona,
+            personaEmpty: "이 대화에 적용된 소개가 없어요. 보관함에서 프로필을 채운 뒤 아래로 적용하세요.",
+            onRefreshPersona: handleRefreshPersona,
+            refreshing: isRefreshingPersona,
+            personaNote: "대화는 그대로 두고 페르소나만 지금 프로필로 바꿉니다. (편집은 보관함 › 페르소나)",
+          }}
+          footer={{ onLogout: handleLogout }}
+        />
+      )}
 
       {/* Settings Modal */}
       <AnimatePresence>
-        {showSettings && (
+        {showSettings && !stageUi && (
             <motion.div 
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}

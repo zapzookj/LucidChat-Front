@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 import CharacterDisplay from "../components/CharacterDisplay";
 import { isStageEnabled } from "../components/stage/flags";
+import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import HelpButton from "../components/HelpButton";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
@@ -68,7 +69,7 @@ import StoryV2EndingCredits from "../components/story-v2/StoryV2EndingCredits";
 import useDeviceProfile from "../hooks/useDeviceProfile";
 import StoryV2MobileMenuSheet from "../components/story-v2/mobile/StoryV2MobileMenuSheet";
 import { getHeroinePaletteByCharacterId, USER_BUBBLE_PALETTE, SYSTEM_BUBBLE_PALETTE } from "../utils/characterColor";
-import { dayPartToV1Time } from "../utils/dayPart";
+import { dayPartToV1Time, dayPartLabel } from "../utils/dayPart";
 // DirectorInterlude 제거 — 투명 디렉터 패턴으로 대체
 import { useParams, useNavigate } from "react-router-dom";
 import { 
@@ -119,6 +120,8 @@ const ChatPage = () => {
 
   // [Phase B · 단계2] 폼팩터 프로필 + 모바일 오버플로 메뉴 상태 (프리젠테이션 전용)
   const { isMobile } = useDeviceProfile();
+  // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
+  const stageUi = isStageEnabled();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const [roomInfo, setRoomInfo] = useState(null);
@@ -3582,13 +3585,13 @@ const ChatPage = () => {
             ? !!replayView.npcSpeaker
             : (currentSpeaker !== null && currentSpeaker === npcSpeaker)}
           portrait={isMobile}
-          stageFx={isStageEnabled()}
+          stageFx={stageUi}
         />
 
         {/* [2026-07-31 에픽 B] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩을 덮는다.
             씬이 없는 방은 null 렌더로 기존 무대 그대로(회귀 제로 — V1과 동일 계약).
             [리플레이] 리플레이 중엔 언마운트 — 스탠딩 재현이 주인공(일러는 마커 썸네일로 점프). */}
-        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} />}
+        {!replay.isReplaying && <SceneIllustrationStage stage={sceneStage} portrait={isMobile} belowBar={stageUi} />}
 
         {/* [Phase 5.5-IT] 속마음 말풍선 — CharacterDisplay 위에 오버레이 */}
         <InnerThoughtBubble
@@ -3621,10 +3624,10 @@ const ChatPage = () => {
 
 
       <VoiceConfirmDialog voice={voice} />
-      {isMobile && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
+      {isMobile && !stageUi && <div className="absolute top-6 right-[4.5rem] z-50"><VoiceModeToggle voice={voice} /></div>}
       {/* Top Buttons */}
       {/* [Phase B · 단계2] 데스크톱은 기존 6-pill 클러스터 그대로, 모바일은 ⋯ 오버플로 → 메뉴 시트 */}
-      {isMobile ? (
+      {stageUi ? null : isMobile ? (
         <button
           onClick={() => { sfx.wooshLight(); setMobileMenuOpen(true); }}
           aria-label="메뉴"
@@ -4055,6 +4058,7 @@ const ChatPage = () => {
       </AnimatePresence>
 
       {/* [Phase 4 Fix] 로비 복귀 버튼 */}
+      {!stageUi && (
       <button
         onClick={() => navigate("/")}
         className="absolute top-6 left-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/40 backdrop-blur-md hover:bg-white/15 transition border border-white/10 shadow-lg group"
@@ -4063,11 +4067,12 @@ const ChatPage = () => {
         <ChevronLeft size={18} className="text-white/70 group-hover:text-white transition" />
         <span className="text-xs text-white/50 group-hover:text-white/80 transition hidden sm:inline">Lobby</span>
       </button>
+      )}
 
       {/* ━━━ [Phase 7-V2 Pivot] 상단 중앙 — World/일차/장소 인디케이터 + 오프스크린 알림 토스트 ━━━ */}
       {isV2 && v2Room && (
         <>
-          <StoryV2TopIndicator room={v2Room} />
+          {!stageUi && <StoryV2TopIndicator room={v2Room} />}
           <StoryV2NotificationToast
             notifications={notifications}
             onClick={handleNotificationClickV2}
@@ -4076,7 +4081,7 @@ const ChatPage = () => {
       )}
 
       {/* [Phase B · 단계2] 모바일 오버플로 메뉴 시트 — 기존 상태/핸들러만 호출 */}
-      {isMobile && (
+      {isMobile && !stageUi && (
         <StoryV2MobileMenuSheet
           open={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
@@ -4089,9 +4094,67 @@ const ChatPage = () => {
         />
       )}
 
+
+      {/* ═══ [채팅 무대 3단계] 상단 바 + 메뉴 — ?stage=1 일 때만. 기존 상태·핸들러를 그대로 부른다 ═══ */}
+      {stageUi && introStep !== 'door' && (
+        <StageTopBar
+          mobile={isMobile}
+          onBack={() => navigate("/")}
+          title={isV2 ? v2Room?.worldDisplayName : roomInfo?.characterName}
+          subtitle={isV2 && v2Room
+            ? [v2Room.currentDay != null ? `${v2Room.currentDay}일차` : null, v2Room.currentDayPart ? dayPartLabel(v2Room.currentDayPart) : null, v2Room.currentUserLocationDisplayName].filter(Boolean).join(" · ")
+            : "관계 보기"}
+          whoLabel={isV2 ? "인물 관계 보기" : "관계 보기"}
+          whoOpen={isV2 ? undefined : showStatusPanel}
+          onOpenWho={isV2 ? () => { closeStatusPanel(); setShowHeroineSelector(true); } : () => setShowStatusPanel(true)}
+          energy={energy}
+          onOpenEnergy={() => { sfx.click(); (isV2 ? handleOpenStoreV2 : (tab) => { setStoreInitialTab(tab); setShowStore(true); })("energy"); }}
+          onOpenHistory={() => setShowHistory(true)}
+          onOpenMenu={() => { sfx.wooshLight(); setShowSettings(true); }}
+          menuDot={!!roomInfo?.secretModeActive}
+        />
+      )}
+      {stageUi && (
+        <StageMenuSheet
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          nav={{
+            relationTitle: isV2 ? "인물 관계" : "관계 보기",
+            relationHint: isV2 ? "함께하는 인물들과의 사이" : undefined,
+            onRelation: isV2 ? () => { closeStatusPanel(); setShowHeroineSelector(true); } : () => setShowStatusPanel(true),
+            relationValue: isV2 ? undefined : (dynamicRelationTag || undefined),
+            onHistory: () => setShowHistory(true),
+            onGallery: () => setShowIllustGallery(true),
+            onAchievements: () => setShowAchievements(true),
+          }}
+          voice={voice}
+          bgm={{ playing: isBgmPlaying, onToggle: toggleBgm, volume: bgmVolume, onVolume: setBgmVolume }}
+          boost={{ on: boostMode, isSubscriber, onToggle: (v) => setBoostMode(v), onOpenStore: () => (isV2 ? handleOpenStoreV2 : (tab) => { setStoreInitialTab(tab); setShowStore(true); })("pass") }}
+          store={{ energy, onOpen: (isV2 ? handleOpenStoreV2 : (tab) => { setStoreInitialTab(tab); setShowStore(true); }) }}
+          secret={{ active: !!roomInfo?.secretModeActive, onToggle: () => (roomInfo?.secretModeActive ? toggleSecretMode() : setShowSecretFlow(true)) }}
+          account={isV2 ? {
+            locked: true,
+            nickname: v2Room?.userNickname || userInfo.nickname,
+            persona: roomPersona,
+            personaEmpty: "이 이야기에 적용된 소개가 없어요.",
+            personaNote: "스토리는 시작할 때의 페르소나로 고정돼요. 바꾸려면 ‘이야기 다시 시작’에서 ‘현재 프로필로 새로 시작’을 선택하세요.",
+          } : {
+            nickname: userInfo.nickname,
+            onNickname: (v) => setUserInfo({ ...userInfo, nickname: v }),
+            onSave: handleUpdateProfile,
+            saving: isSavingProfile,
+            persona: roomPersona,
+            personaEmpty: "이 대화에 적용된 소개가 없어요.",
+          }}
+          footer={isV2
+            ? { onRestart: () => { sfx.click(); setShowV2ResetModal(true); } }
+            : { onLogout: handleLogout }}
+        />
+      )}
+
       {/* Settings Modal */}
       <AnimatePresence>
-        {showSettings && (
+        {showSettings && !stageUi && (
             <motion.div 
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
