@@ -674,7 +674,7 @@ export default function TheaterCreateFlow({
                       onChange={(e) => setForm({ ...form, personaText: e.target.value })}
                       placeholder="주인공의 자기 인식. 페르소나와 스탯의 차이가 서사의 맛을 만듭니다."
                       rows={3}
-                      maxLength={500}
+                      maxLength={3000}
                       className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder:text-white/30 focus:border-purple-400/60 outline-none resize-none"
                     />
                     <div className="mt-2 text-[11px] text-amber-300/60 flex items-start gap-1.5">
