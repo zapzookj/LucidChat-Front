@@ -4368,7 +4368,7 @@ const ChatPage = () => {
                             <div className="relative">
                                 <label className="block text-xs text-gray-500 mb-1">이 이야기의 내 페르소나</label>
                                 {/* [블록 B] 방 페르소나 = 시작 시점 프로필 스냅샷(모드 무관 read-only) — 편집은 보관함 > 페르소나 */}
-                                <div className="w-full min-h-[8rem] bg-white/[0.03] border border-white/10 rounded-lg px-4 py-3 text-white/80 leading-relaxed whitespace-pre-wrap">
+                                <div className="w-full min-h-[8rem] max-h-64 overflow-y-auto custom-scrollbar bg-white/[0.03] border border-white/10 rounded-lg px-4 py-3 text-white/80 leading-relaxed whitespace-pre-wrap">
                                   {roomPersona ? (
                                     <>
                                       {roomPersona}

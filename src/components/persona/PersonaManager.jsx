@@ -28,6 +28,9 @@ import { ErrorState } from "../../pages/lobby/lobbyUi";
  */
 const EMPTY_LENS = { allure: 0, friendliness: 0, trust: 0, charisma: 0, mystique: 0 };
 
+/** 소개 상한 — 서버 PromptInjectionGuard.PERSONA_MAX_LENGTH와 짝(서버가 먼저 올라가 있어야 한다). */
+const PERSONA_TEXT_MAX = 3000;
+
 const toDraft = (p) => ({
   name: p?.name ?? "",
   age: p?.age ?? "",
@@ -221,8 +224,13 @@ export default function PersonaManager({
         </div>
 
         <div>
-          <label className="text-[11px] text-white/50 mb-1 block">소개</label>
-          <textarea value={draft.personaText} rows={5} maxLength={1000}
+          <label className="text-[11px] text-white/50 mb-1 flex items-baseline justify-between">
+            <span>소개</span>
+            <span className={`tabular-nums ${draft.personaText.length >= PERSONA_TEXT_MAX ? "text-amber-300/80" : "text-white/30"}`}>
+              {draft.personaText.length.toLocaleString()} / {PERSONA_TEXT_MAX.toLocaleString()}
+            </span>
+          </label>
+          <textarea value={draft.personaText} rows={5} maxLength={PERSONA_TEXT_MAX}
             onChange={(e) => setDraft((p) => ({ ...p, personaText: e.target.value }))}
             placeholder="이 세계에서 당신은 어떤 사람인가요? 자유롭게 적어보세요."
             className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm leading-relaxed outline-none focus:border-sky-400/60 resize-none" />
