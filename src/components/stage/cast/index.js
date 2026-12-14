@@ -2,3 +2,4 @@
 export { default as CastSlot, StageTint } from "./CastSlot";
 export { default as useEmotionPerformance } from "./useEmotionPerformance";
 export { EMOTIONS, EMOTION_SPEC, specOf, HEAD_DEFAULT } from "./emotionSpec";
+export { preloadSprites, useSpritePreload } from "./spritePreload";

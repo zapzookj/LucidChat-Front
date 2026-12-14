@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Menu, History, Image as ImageIcon, Volume2, Send, RotateCcw } from "lucide-react";
 import { Button, IconButton, Chip, Notice, JobCard, Overlay } from "../components/stage/ui";
@@ -326,6 +326,55 @@ function SystemDemo() {
   );
 }
 
+/**
+ * 화면 전체 — 운영 채팅 화면과 같은 겹침(스탠딩 · 씬 일러 · 대화 층)을 창 크기 그대로 세운다.
+ * 주소에 ?full=1 을 붙이면 이것만 뜬다. 스탠딩 아래쪽 처리와 씬 일러 조작 줄의 자리를 볼 때 쓴다.
+ *   &foot=line|fade|sink|plain  스탠딩 아래쪽 처리(기본 line)   &scene=1  씬 일러를 연 채로 시작   &who=story  스토리 선택지
+ */
+function FullDemo() {
+  const q = new URLSearchParams(window.location.search);
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  const [foot, setFoot] = useState(q.get("foot") || "line");
+  const [emo, setEmo] = useState("NEUTRAL");
+  const [visible, setVisible] = useState(q.get("scene") === "1");
+  const [loading, setLoading] = useState(false);
+  const story = q.get("who") === "story";
+  useEffect(() => {
+    const on = () => setMobile(window.innerWidth < 768);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  const perf = useEmotionPerformance({ emotion: emo, mode: "full" });
+  const stage = {
+    hasAnyScene: true, active: true, visible, imageUrl: DEMO_ART[0], index: 0, total: 2, canPrev: false, canNext: true,
+    goPrev: () => {}, goNext: () => {}, goLatest: () => {}, isViewingPast: false, generating: false, requesting: false, failed: false, requestError: null,
+    show: () => setVisible(true), hide: () => setVisible(false), historyScenes: [],
+  };
+  return (
+    <div data-testid="full-stage" className="fixed inset-0 z-[200] overflow-hidden" style={{ backgroundImage: "linear-gradient(180deg,#39406b,#7a6a92 60%,#c9a08f)" }}>
+      <StageTint perf={perf} />
+      <div className="absolute inset-0 z-0">
+        <CharacterDisplay emotion={emo} outfit="MAID" characterSlug="airi" defaultOutfit="MAID"
+          defaultImageUrl="https://assets.lucid-chat.com/characters/airi/maid_neutral.png" portrait={mobile} stageFx stagePerf={perf} stageFoot={foot} />
+        <SceneLayer stage={stage} mobile={mobile} />
+        <SceneDock stage={stage} mobile={mobile} onOpen={() => setVisible(true)} />
+      </div>
+      <div className="absolute left-3 top-3 z-30 flex flex-wrap gap-2">
+        {[["line", "흐림+내림(권고)"], ["fade", "흐림만"], ["sink", "끝까지 내림"], ["plain", "종전"]].map(([f, label]) => <Chip key={f} selected={foot === f} onClick={() => setFoot(f)}>{label}</Chip>)}
+        {["NEUTRAL", "JOY", "SULKING"].map((e) => <Chip key={e} selected={emo === e} onClick={() => setEmo(e)}>{e}</Chip>)}
+        <Chip selected={visible} onClick={() => setVisible((v) => !v)}>씬 일러</Chip>
+      </div>
+      <StageDialogue
+        mobile={mobile} characterName="아이리" nickname="종원" scene={DEMO_SCENES[0]} isTyping={false} onSend={() => {}} energy={12}
+        hasNextScene={false} emotion={emo} onOpenStatusPanel={() => {}} onOpenStore={() => {}} statusLabel="지인" lastUserText="오늘은 좀 늦었네. 기다렸어?"
+        chatMode="SANDBOX" topicConcluded onRequestDirector={() => { setLoading(true); setTimeout(() => setLoading(false), 2600); }} directorLoading={loading}
+        sceneDraw={{ cost: 5, busy: false, drawn: false, disabled: false, onRequest: () => {} }}
+        {...(story ? { storyV2Mode: true, dialogueOptions: DEMO_OPTIONS, onSelectDialogueOption: () => {}, showStoryActions: true, onStoryAction: () => {} } : {})}
+      />
+    </div>
+  );
+}
+
 /** 운영 채팅 화면이 쓰는 CharacterDisplay에 플래그(stageFx)를 켰을 때 — 자리·크기가 종전과 같은지 본다. */
 function WiredDemo() {
   const [fx, setFx] = useState(true);
@@ -401,6 +450,7 @@ export default function StagePreview() {
   const [job, setJob] = useState("working");
   const [notice, setNotice] = useState("error");
 
+  if (new URLSearchParams(window.location.search).get("full") === "1") return <FullDemo />;
   return (
     <div className="min-h-dvh bg-stage-ink text-stage-tx0 font-sans">
       <div

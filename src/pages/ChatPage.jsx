@@ -7,12 +7,12 @@ import { getIntroVideo } from "../utils/introPresentation";
 import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
-import CharacterDisplay, { resolveCharacterImage } from "../components/CharacterDisplay";
-import { isStageEnabled } from "../components/stage/flags";
+import CharacterDisplay, { resolveCharacterImage, spriteUrlFor } from "../components/CharacterDisplay";
+import { isStageEnabled, stageFootVariant } from "../components/stage/flags";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
 import { RelationPanel, ProfilePanel, HistoryPanel, PromotionCeremony } from "../components/stage/panels";
-import { StageTint, useEmotionPerformance, specOf } from "../components/stage/cast";
+import { StageTint, useEmotionPerformance, useSpritePreload, specOf } from "../components/stage/cast";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
 import AudioEngine from "../components/AudioEngine";
@@ -92,6 +92,7 @@ const ChatPage = () => {
   const { isMobile } = useDeviceProfile();
   // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
   const stageUi = isStageEnabled();
+  const stageFoot = stageFootVariant(); // 스탠딩 아래쪽 처리(비교용 스위치 — docs/70 M-16)
   // [채팅 무대 4단계] 대화 층·속마음 말풍선을 새 것으로. 받는 값은 같다(새 것만 쓰는 값은 종전 컴포넌트가 무시한다).
   const DialogueComp = stageUi ? StageDialogue : DialogueBox;
   const ThoughtBubbleComp = stageUi ? StageThoughtBubble : InnerThoughtBubble;
@@ -2612,6 +2613,16 @@ const ChatPage = () => {
     emotion: replayView ? replayView.emotion : displayedEmotion,
     mode: stageUi && !stageNpc ? "full" : "off", // CharacterDisplay의 castV2와 같은 조건(슬러그가 비면 그쪽이 기본 캐릭터를 세운다)
   });
+  // 곧 보여 줄 장면의 표정 그림을 미리 받는다 — 장면이 넘어갈 때 그림과 감정 연출이 함께 시작하게(docs/70 M-16).
+  useSpritePreload(stageUi ? sceneQueue.slice(0, 3).map((sc) => (
+    !sc?.emotion || (sc.speaker && sc.speaker !== roomInfo?.characterName) ? null : spriteUrlFor({
+      characterSlug: roomInfo?.characterSlug,
+      outfit: sc.outfit || currentOutfit,
+      emotion: sc.emotion,
+      defaultImageUrl: roomInfo?.defaultImageUrl,
+      expressionImageUrl: sc.expressionImageUrl,
+    })
+  )) : []);
   // 방금 내가 보낸 말 — 과거 장면을 다시 볼 때는 보이지 않는다
   const stageAvatarUrl = /^https?:\/\//i.test(roomInfo?.defaultImageUrl || "")
     ? roomInfo.defaultImageUrl
@@ -2692,6 +2703,7 @@ const ChatPage = () => {
           portrait={isMobile}
           stageFx={stageUi}
           stagePerf={stageUi ? stagePerf : null}
+          stageFoot={stageUi ? stageFoot : "plain"}
         />
 
         {/* [docs/09 A-2+A-3] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩 무대를 덮고,
@@ -2980,11 +2992,19 @@ const ChatPage = () => {
       {/* ================= Event Selection Modal (3-Branch) ================= */}
       <AnimatePresence>
         {eventOptions && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+                key="event-options"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                {/* 바탕이 먼저 어두워지고 카드가 아래에서 올라온다 — 종전엔 바탕이 한 번에 켜졌다(docs/70 M-16) */}
                 <motion.div 
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
+                    initial={{ scale: 0.94, opacity: 0, y: 28 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    exit={{ scale: 0.96, opacity: 0, y: 12, transition: { duration: 0.16 } }}
+                    transition={{ type: "spring", stiffness: 260, damping: 26, delay: 0.06 }}
                     className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-3 gap-4"
                 >
                     {eventOptions.map((opt, idx) => {
@@ -3047,7 +3067,7 @@ const ChatPage = () => {
                 
                 {/* Close Modal (Background Click) */}
                 <div className="absolute inset-0 -z-10" onClick={() => setEventOptions(null)} />
-            </div>
+            </motion.div>
         )}
       </AnimatePresence>
 

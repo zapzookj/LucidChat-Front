@@ -18,8 +18,18 @@ import AlphaVideoSprite, { alphaVideoBlocked } from "./AlphaVideoSprite";
  *
  * perf: useEmotionPerformance()가 돌려준 것. 몸짓은 motRef 상자에, 기호는 fxRef 상자에 붙는다.
  * 숨쉬기는 그림 스탠딩에만 건다 — 움직이는 일러는 영상이 이미 숨을 쉰다.
+ *
+ * footFade: 그림 아래쪽을 이 비율만큼 흐리게 지운다(0이면 안 지운다). 허벅지에서 끊긴 그림의 잘린 선을 감춘다.
+ * 지우개는 그림만 감싼 가장 안쪽 상자에 건다 — 몸짓 · 숨쉬기와 한 덩어리로 움직여 매 프레임 다시 그리지 않는다.
  */
-export default function CastSlot({ source, alt = "", perf, aspect: aspectHint, className = "", style }) {
+// 아래쪽 지우기 — 끝에서 footFade(0~1)만큼을 투명으로 흘려보낸다. 중간 멈춤점을 하나 둬서 띠가 지지 않게 한다.
+const footMask = (f) => {
+  const from = Math.round((1 - f) * 100);
+  const mid = Math.round((1 - f * 0.45) * 100);
+  return `linear-gradient(to bottom, #000 0, #000 ${from}%, rgba(0,0,0,0.5) ${mid}%, transparent 100%)`;
+};
+
+export default function CastSlot({ source, alt = "", perf, aspect: aspectHint, className = "", style, footFade = 0 }) {
   const { reduce } = useStageMotion();
   const [aspect, setAspect] = useState(aspectHint || 1);
   const [failed, setFailed] = useState(null); // { url, why }
@@ -44,6 +54,11 @@ export default function CastSlot({ source, alt = "", perf, aspect: aspectHint, c
           animate={breathe ? { scale: [1, 1.008, 1], y: ["0%", "-0.25%", "0%"] } : { scale: 1, y: "0%" }}
           transition={breathe ? { duration: LOOP.breath, ease: "easeInOut", repeat: Infinity } : { duration: 0 }}
         >
+          <div
+            className="absolute inset-0"
+            data-cast-foot={footFade > 0 ? "fade" : undefined}
+            style={footFade > 0 ? { WebkitMaskImage: footMask(footFade), maskImage: footMask(footFade) } : undefined}
+          >
           {video ? (
             <AlphaVideoSprite
               src={source.url}
@@ -60,8 +75,10 @@ export default function CastSlot({ source, alt = "", perf, aspect: aspectHint, c
               alt={alt}
               crossMs={(perf ? DUR.emoCross : DUR.cross) * 1000}
               onAspect={setAspect}
+              onSprite={perf?.reportSprite}
             />
           ) : null}
+          </div>
         </motion.div>
       </div>
       <div ref={perf?.fxRef} className="absolute inset-0 pointer-events-none" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStageMotion } from "../motion";
 import { specOf, HEAD_DEFAULT, EMOTION_MARKS, markSvg, tintBackground, TINT_FRAMES, TINT_MS, SAME_FAMILY_AMP, MARK_START } from "./emotionSpec";
 
@@ -13,12 +13,19 @@ import { specOf, HEAD_DEFAULT, EMOTION_MARKS, markSvg, tintBackground, TINT_FRAM
  * 감정이 "바뀔 때" 한 번만 돈다(처음 그려질 때는 돌지 않는다). 도는 중에 감정이 또 바뀌면
  * 앞의 것을 걷고 새로 시작한다. 모션 줄이기에서는 돌지 않는다.
  *
+ * 시작 시점은 "새 표정 그림이 화면에 올라오는 순간"이다(docs/70 M-16). 그림을 아직 받는 중이면
+ * 기다렸다가 그림과 함께 시작한다 — 먼저 몸짓이 돌고 그림이 뒤늦게 바뀌면 둘이 따로 논다.
+ * SPRITE_WAIT_MS 안에 그림이 오지 않으면 연출을 건너뛴다(늦게 온 그림은 조용히 바뀐다).
+ * 그림 쪽(PngSprite)이 reportSprite로 "목표 그림 · 지금 보이는 그림"을 알려 준다.
+ *
  * 돌려주는 ref를 붙일 자리:
  *  - motRef  : 스프라이트를 감싼 상자(발끝 기준으로 움직인다)
  *  - fxRef   : 스프라이트와 같은 크기의 빈 상자(기호가 여기 생긴다)
  *  - tintRef : 무대 전체를 덮는 빈 상자
  * color·beat는 이름표가 감정색으로 한 번 반짝일 때 쓴다(beat가 바뀔 때마다 한 번).
  */
+const SPRITE_WAIT_MS = 2500;
+
 export default function useEmotionPerformance({ emotion, mode = "full", head = HEAD_DEFAULT } = {}) {
   const { reduce } = useStageMotion();
   const motRef = useRef(null);
@@ -26,6 +33,19 @@ export default function useEmotionPerformance({ emotion, mode = "full", head = H
   const tintRef = useRef(null);
   const prevRef = useRef(emotion);
   const headRef = useRef(head);
+  // 그림 상태 — target: 보여 주려는 그림, shown: 지금 보이는 그림. waiter: 그림을 기다리는 연출.
+  const spriteRef = useRef({ target: null, shown: null, waiter: null });
+  const reportSprite = useCallback((target, shown) => {
+    const s = spriteRef.current;
+    s.target = target || null;
+    s.shown = shown || null;
+    // 그림이 사라질 때(target 없음)는 시작하지 않는다 — 기다리던 연출은 그림이 다시 서면 그때 판단한다.
+    if (s.waiter && s.target && s.target === s.shown) {
+      const run = s.waiter;
+      s.waiter = null;
+      run();
+    }
+  }, []);
   const [pulse, setPulse] = useState({ color: specOf(emotion).color, beat: 0 });
 
   useEffect(() => { headRef.current = head; }, [head]);
@@ -51,6 +71,7 @@ export default function useEmotionPerformance({ emotion, mode = "full", head = H
       setPulse((p) => ({ color: spec.color, beat: p.beat + 1 }));
     };
 
+    const play = () => {
     if (mode === "light") {
       light();
     } else {
@@ -89,13 +110,25 @@ export default function useEmotionPerformance({ emotion, mode = "full", head = H
         light();
       }, spec.duration * MARK_START));
     }
+    };
+
+    // 새 그림을 아직 받는 중이면 그림이 올라올 때 시작한다. 이미 보이면(받아 둔 그림 · 같은 그림) 바로.
+    const sprite = spriteRef.current;
+    sprite.waiter = null;
+    if (sprite.target && sprite.target !== sprite.shown) {
+      sprite.waiter = play;
+      timers.push(window.setTimeout(() => { if (sprite.waiter === play) sprite.waiter = null; }, SPRITE_WAIT_MS));
+    } else {
+      play();
+    }
 
     return () => {
+      if (sprite.waiter === play) sprite.waiter = null;
       timers.forEach((id) => window.clearTimeout(id));
       anims.forEach((a) => { try { a.cancel(); } catch { /* 이미 끝난 것 */ } });
       nodes.forEach((n) => n.remove());
     };
   }, [emotion, mode, reduce]);
 
-  return { motRef, fxRef, tintRef, color: pulse.color, beat: pulse.beat };
+  return { motRef, fxRef, tintRef, reportSprite, color: pulse.color, beat: pulse.beat };
 }

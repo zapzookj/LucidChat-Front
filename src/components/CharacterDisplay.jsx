@@ -46,6 +46,10 @@ function deriveAssetDir(defaultImageUrl) {
   return defaultImageUrl.substring(0, idx);
 }
 
+// [채팅 무대] 스탠딩 아래 여백(가로 화면). 종전 값은 불투명한 옛 대화창 높이에 맞춘 것이다.
+//   line: 그림 끝이 입력창 줄에 오도록 내린다 · sink: 화면 아래 끝까지 · fade/plain: 종전 자리
+const FOOT_PAD = { line: "pb-10 md:pb-12", fade: "pb-20 md:pb-28", sink: "pb-0", plain: "pb-20 md:pb-28" };
+
 const EMOTION_ANIM = {
   NEUTRAL: { punch: null, idle: { rotate: [0, 0.4, 0, -0.4, 0], x: [0, 0.5, 0, -0.5, 0] }, idleTx: { duration: 8, repeat: Infinity, ease: "easeInOut" }, glow: "rgba(180, 180, 255, 0.08)", glowIntensity: 1, imgBrightness: 1.05 },
   JOY: { punch: { y: [-18, 4, 0], scale: [1, 1.04, 1], transition: { duration: 0.5 } }, idle: { y: [0, -5, 0], rotate: [0, 1.2, 0, -1.2, 0] }, idleTx: { duration: 3, repeat: Infinity, ease: "easeInOut" }, glow: "rgba(255, 105, 180, 0.28)", glowIntensity: 1.4, imgBrightness: 1.1 },
@@ -222,6 +226,7 @@ const CharacterDisplay = ({
   stageFx = false,
   // [채팅 무대 4단계] 페이지가 연출 훅을 쥐고 있으면 그것을 쓴다(무대 빛을 배경 바로 위에 깔기 위해). 없으면 스스로 만든다.
   stagePerf = null,
+  stageFoot = "plain",   // 스탠딩 아래쪽 처리: line · fade · sink · plain (stage/flags.js stageFootVariant)
 }) => {
   const assetDir = useMemo(() => deriveAssetDir(defaultImageUrl), [defaultImageUrl]);
   const ownedExpressionUrl = typeof expressionImageUrl === "string" && assetDir && expressionImageUrl.startsWith(`${assetDir}/default_`) ? expressionImageUrl : null;
@@ -354,12 +359,13 @@ const CharacterDisplay = ({
         </div>
       ) : castV2 ? (
         /* [채팅 무대 2단계] 새 슬롯 — 자리·크기는 아래 종전 배치와 같다 */
-        <div className={`relative w-full h-full max-w-4xl flex items-end justify-center ${portrait ? "pb-0" : "pb-20 md:pb-28"}`}>
+        <div className={`relative w-full h-full max-w-4xl flex items-end justify-center ${portrait ? "pb-0" : FOOT_PAD[stageFoot] || FOOT_PAD.plain}`}>
           <div
             className="relative h-full w-full flex items-end justify-center"
             style={portrait ? { transform: "translateY(-14%) scale(1.5)", transformOrigin: "center 18%" } : undefined}
           >
             <CastSlot
+              footFade={stageFoot === "line" || stageFoot === "fade" ? 0.2 : 0}
               source={{ kind: "png", url: imagePath, fallbacks: castFallbacks }}
               alt={`${characterSlug} ${outfit} ${emotion}`}
               perf={perf}
@@ -419,5 +425,13 @@ const CharacterDisplay = ({
   );
 };
 
-export { resolveCharacterImage, EMOTION_LIST };
+/** 한 장면의 스탠딩 그림 주소 — 화면이 고르는 것과 같은 규칙(미리 받기용). */
+function spriteUrlFor({ characterSlug, outfit, emotion, defaultImageUrl, expressionImageUrl } = {}) {
+  if (!characterSlug) return null;
+  const assetDir = deriveAssetDir(defaultImageUrl);
+  if (typeof expressionImageUrl === "string" && assetDir && expressionImageUrl.startsWith(`${assetDir}/default_`)) return expressionImageUrl;
+  return resolveCharacterImage(characterSlug, outfit, emotion, assetDir);
+}
+
+export { resolveCharacterImage, spriteUrlFor, EMOTION_LIST };
 export default CharacterDisplay;

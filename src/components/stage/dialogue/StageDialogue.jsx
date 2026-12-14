@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
-import { Brush, ChevronDown, ChevronRight, HelpCircle, Rocket, Send, ShoppingBag, Sparkles } from "lucide-react";
+import { Brush, ChevronDown, ChevronRight, HelpCircle, Loader2, Rocket, Send, ShoppingBag, Sparkles } from "lucide-react";
 import { sanitizeScene } from "../../../utils/dialogueSanitizer";
 import { sfx } from "../../../utils/sfx";
 import { derivePulse, deltaSumOfChanges } from "../../../utils/relationNarrative";
@@ -181,14 +181,16 @@ export default function StageDialogue({
   return (
     <div
       data-stage="dialogue"
-      className={`absolute inset-x-0 bottom-0 z-20 flex justify-center select-none ${mobile ? "px-3.5 pb-3.5" : "px-4 pb-6"}`}
+      className={`absolute inset-x-0 bottom-0 z-20 flex justify-center select-none pointer-events-none ${mobile ? "px-3.5 pb-3.5" : "px-4 pb-6"}`}
       style={{ paddingBottom: `max(env(safe-area-inset-bottom), ${mobile ? 14 : 24}px)` }}
     >
       {/* 그림 위에서도 글이 읽히게 아래를 어둡게 깐다 */}
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -top-28 pointer-events-none bg-gradient-to-b from-transparent via-[rgba(12,15,26,0.74)] via-30% to-[rgba(12,15,26,0.95)]" />
 
+      {/* 바깥 상자는 화면 폭 전체라 눌림을 받지 않는다 — 받으면 뒤의 씬 일러 조작을 가린다(docs/70 M-16). 눌림은 이 안쪽만 받는다. */}
       <motion.div
-        className="relative w-full max-w-[780px] flex flex-col gap-2.5"
+        data-stage="dialogue-body"
+        className="relative w-full max-w-[780px] flex flex-col gap-2.5 pointer-events-auto"
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 26 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: DUR.enter, ease: EASE.out }}
@@ -399,14 +401,25 @@ export default function StageDialogue({
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.6, opacity: 0, transition: TRANSITION.quick }}
                   transition={SPRING.pop}
+                  whileHover={directorLoading ? undefined : { y: -1 }}
+                  whileTap={directorLoading ? undefined : { scale: 0.94 }}
                   onClick={onRequestDirector}
                   disabled={directorLoading}
+                  aria-busy={directorLoading || undefined}
+                  data-stage="next-scene"
                   aria-label={directorLoading ? "다음 장면 준비 중" : "다음 장면으로 — 새 사건이나 장소 전환을 부탁해요"}
                   title="다음 장면으로"
-                  className="flex-none flex items-center gap-1.5 h-[50px] px-3.5 rounded-st-2 border border-stage-warn/50 bg-stage-ink/70 text-st-chip font-bold text-stage-warn disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent"
+                  className={`flex-none flex items-center gap-1.5 h-[50px] px-3.5 rounded-st-2 border text-st-chip font-bold text-stage-warn transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent ${
+                    directorLoading
+                      ? "cursor-wait border-stage-warn bg-stage-warn/20"
+                      : "border-stage-warn/50 bg-stage-ink/70 hover:border-stage-warn hover:bg-stage-warn/15 active:bg-stage-warn/25"
+                  }`}
                 >
-                  <Sparkles size={17} aria-hidden="true" className={directorLoading ? "animate-pulse" : ""} />
-                  {mobile ? null : <span>다음 장면</span>}
+                  {/* 누른 뒤 사건 카드가 뜰 때까지 몇 초 걸린다 — 그동안 버튼이 "받았다"를 보여 준다(docs/70 M-16) */}
+                  {directorLoading
+                    ? <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                    : <Sparkles size={17} aria-hidden="true" />}
+                  {mobile ? null : <span>{directorLoading ? "준비 중…" : "다음 장면"}</span>}
                 </motion.button>
               ) : null}
             </AnimatePresence>

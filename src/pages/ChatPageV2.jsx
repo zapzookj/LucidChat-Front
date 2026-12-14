@@ -7,12 +7,12 @@ import { getIntroVideo } from "../utils/introPresentation";
 import { Fragment, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
-import CharacterDisplay from "../components/CharacterDisplay";
-import { isStageEnabled } from "../components/stage/flags";
+import CharacterDisplay, { spriteUrlFor } from "../components/CharacterDisplay";
+import { isStageEnabled, stageFootVariant } from "../components/stage/flags";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import { RelationPanel, ProfilePanel, PromotionCeremony, HeroinePanel, HistoryPanel, heroineHexByName } from "../components/stage/panels";
 import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
-import { StageTint, useEmotionPerformance, specOf } from "../components/stage/cast";
+import { StageTint, useEmotionPerformance, useSpritePreload, specOf } from "../components/stage/cast";
 import HelpButton from "../components/HelpButton";
 import DialogueBox from "../components/DialogueBox";
 import BackgroundDisplay from "../components/BackgroundDisplay";
@@ -134,6 +134,7 @@ const ChatPage = () => {
   const { isMobile } = useDeviceProfile();
   // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
   const stageUi = isStageEnabled();
+  const stageFoot = stageFootVariant(); // 스탠딩 아래쪽 처리(비교용 스위치 — docs/70 M-16)
   const [showStageProfile, setShowStageProfile] = useState(false); // [채팅 무대 5단계] 스토리에는 프로필 입구가 없었다 — 관계 보기에서 건너간다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
@@ -3550,6 +3551,17 @@ const ChatPage = () => {
   // 그림이 서지 않는 장면(해설 등 — CharacterDisplay는 슬러그가 없으면 세우지 않는다)에는 무대 빛도 켜지 않는다.
   const stageHasSprite = replayView ? !!replayView.slug : (isV2 ? !!v2SceneSpeakerSlug : true);
   const stagePerf = useEmotionPerformance({ emotion: stageEmotion, mode: stageUi && !stageNpc && stageHasSprite ? "full" : "off" });
+  // 곧 보여 줄 장면의 표정 그림을 미리 받는다 — 장면이 넘어갈 때 그림과 감정 연출이 함께 시작하게(docs/70 M-16).
+  // 스토리는 장면마다 말하는 인물이 바뀌므로 그 인물의 그림을 받는다. 해설 · 지나가는 사람 장면은 그림이 없다.
+  useSpritePreload(stageUi ? sceneQueue.slice(0, 3).map((sc) => {
+    if (!sc?.emotion) return null;
+    if (isV2) {
+      const h = (v2Room?.heroines || []).find((x) => x.name === sc.speaker);
+      return h ? spriteUrlFor({ characterSlug: h.slug, outfit: sc.outfit || h.defaultOutfit, emotion: sc.emotion, defaultImageUrl: h.defaultImageUrl, expressionImageUrl: sc.expressionImageUrl }) : null;
+    }
+    if (sc.speaker && sc.speaker !== roomInfo?.characterName) return null;
+    return spriteUrlFor({ characterSlug: roomInfo?.characterSlug, outfit: sc.outfit || currentOutfit, emotion: sc.emotion, defaultImageUrl: roomInfo?.defaultImageUrl, expressionImageUrl: sc.expressionImageUrl });
+  }) : []);
   const stageSceneMarkers = useMemo(
     () => (stageUi && showHistory ? buildSceneHistoryIndex(messages, sceneStage.historyScenes).markersByMessageIndex : null),
     [stageUi, showHistory, messages, sceneStage.historyScenes],
@@ -3631,6 +3643,7 @@ const ChatPage = () => {
           portrait={isMobile}
           stageFx={stageUi}
           stagePerf={stageUi ? stagePerf : null}
+          stageFoot={stageUi ? stageFoot : "plain"}
         />
 
         {/* [2026-07-31 에픽 B] 씬 일러 상주 무대 — 완료 일러가 있으면 스탠딩을 덮는다.
@@ -3923,11 +3936,19 @@ const ChatPage = () => {
       {/* ================= Event Selection Modal (3-Branch) ================= */}
       <AnimatePresence>
         {eventOptions && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+                key="event-options"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                {/* 바탕이 먼저 어두워지고 카드가 아래에서 올라온다 — 종전엔 바탕이 한 번에 켜졌다(docs/70 M-16) */}
                 <motion.div 
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.9, opacity: 0 }}
+                    initial={{ scale: 0.94, opacity: 0, y: 28 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    exit={{ scale: 0.96, opacity: 0, y: 12, transition: { duration: 0.16 } }}
+                    transition={{ type: "spring", stiffness: 260, damping: 26, delay: 0.06 }}
                     className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-3 gap-4"
                 >
                     {eventOptions.map((opt, idx) => {
@@ -3990,7 +4011,7 @@ const ChatPage = () => {
                 
                 {/* Close Modal (Background Click) */}
                 <div className="absolute inset-0 -z-10" onClick={() => setEventOptions(null)} />
-            </div>
+            </motion.div>
         )}
       </AnimatePresence>
 

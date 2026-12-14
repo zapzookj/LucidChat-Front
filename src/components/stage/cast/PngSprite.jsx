@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * [채팅 무대 2단계] 그림 스탠딩 — 그림을 겹쳐 놓고 투명도만 교차한다.
@@ -12,13 +12,18 @@ import { useState } from "react";
  */
 const KEEP = 3; // 보이는 것 · 내려가는 것 · 받는 중인 것
 
-export default function PngSprite({ src, fallbacks = [], alt = "", crossMs = 170, onAspect }) {
+export default function PngSprite({ src, fallbacks = [], alt = "", crossMs = 170, onAspect, onSprite }) {
   const [st, setSt] = useState(() => ({ want: src, target: src, tryIdx: -1, shown: null, prev: null, layers: src ? [src] : [], ready: [] }));
 
   if (st.want !== src) {
     // 렌더 중 상태 맞추기(React 공식 패턴) — src가 바뀌면 새 그림을 목표로 삼는다.
     setSt(aim({ ...st, want: src, tryIdx: -1 }, src));
   }
+
+  // 감정 연출이 그림과 함께 시작하도록 "목표 · 지금 보이는 그림"을 알린다(useEmotionPerformance.reportSprite).
+  // 자식의 effect가 부모보다 먼저 돌므로, 감정이 바뀐 같은 커밋에서 연출 쪽이 새 목표를 보고 판단한다.
+  useEffect(() => { onSprite?.(st.target, st.shown); }, [onSprite, st.target, st.shown]);
+  useEffect(() => () => onSprite?.(null, null), [onSprite]);
 
   const onLoad = (layerSrc) => (e) => {
     const img = e.currentTarget;

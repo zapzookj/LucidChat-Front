@@ -14,6 +14,8 @@ import { assetUrl } from "../utils/assetUrl";
 const ALL_EMOTIONS = [
   "neutral", "joy", "sad", "angry", "shy", "surprise",
   "panic", "disgust", "relax", "frightened", "flirtatious", "heated",
+  // 서버 EmotionTag는 15종이다 — 아래 3종이 빠져 있어 그 표정은 처음 나올 때마다 그림이 늦게 바뀌었다(docs/70 M-16).
+  "dumbfounded", "sulking", "pleading",
 ];
 
 // ── 관계 레벨별 공유 오디오 리소스 (CDN URL로 사전 변환) ──
