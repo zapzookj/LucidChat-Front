@@ -42,6 +42,7 @@ export default function TopBar({
   menuDot = false,
   mobile = false,
   className = "",
+  backLabel = "로비로", // [스토리 시뮬레이터] 가정 방에서는 "본편으로"(aichat docs/73 §H)
 }) {
   const { reduce } = useStageMotion();
   const whoWasOpen = useRef(false);
@@ -69,7 +70,7 @@ export default function TopBar({
       className={`absolute inset-x-0 top-0 z-40 flex items-center gap-2 px-3 md:px-5 pointer-events-none ${className}`}
       style={{ paddingTop: "max(env(safe-area-inset-top), 12px)" }}
     >
-      <IconButton icon={ChevronLeft} label="로비로" onClick={onBack} className="pointer-events-auto backdrop-blur-md" />
+      <IconButton icon={ChevronLeft} label={backLabel} onClick={onBack} className="pointer-events-auto backdrop-blur-md" />
       {title ? (
         onOpenWho ? (
           <motion.button

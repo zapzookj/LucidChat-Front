@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { MotionConfig } from "framer-motion";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { initPortOne } from "./utils/portone";   // [C-2.j] 결제 초기화 단일 지점
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import LoginPage from "./pages/LoginPage";
@@ -18,6 +18,7 @@ import FirstMeetPage from "./pages/lobby/FirstMeetPage";
 import { savePendingAction } from "./utils/postLogin";
 import { isLobby2Enabled, isPlaygroundTabEnabled } from "./pages/lobby2/flags";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
+import { isSimEnabled } from "./components/story-sim/flags";
 
 // [채팅 무대 1단계] 로비 밖 화면은 들어갈 때 불러온다 (aichat docs/70 M-4).
 //   채팅 두 화면은 로비가 뜬 뒤 한가할 때 미리 받아 두어, 방에 들어갈 때 빈 화면이 끼지 않게 한다.
@@ -25,6 +26,13 @@ const loadChatPage = () => import("./pages/ChatPage");
 const loadChatPageV2 = () => import("./pages/ChatPageV2");
 const ChatPage = lazy(loadChatPage);
 const ChatPageV2 = lazy(loadChatPageV2);
+
+// [스토리 시뮬레이터] ?sim=1 일 때만 — 본편 방 ↔ 가정 방을 오갈 때 화면을 새로 띄운다(두 방의 상태가 섞이지 않게).
+//   꺼져 있으면 열쇠가 없어 종전과 같다 (aichat docs/73 §H).
+function ChatPageV2Route() {
+  const { roomId } = useParams();
+  return <ChatPageV2 key={isSimEnabled() ? roomId : undefined} />;
+}
 const TheaterPortalPage = lazy(() => import("./pages/TheaterPortalPage"));
 const TheaterPlayPage = lazy(() => import("./pages/TheaterPlayPage"));
 const TheaterIntermissionPage = lazy(() => import("./pages/TheaterIntermissionPage"));
@@ -53,6 +61,7 @@ const TtsPreview = import.meta.env.DEV ? lazy(() => import("./dev/TtsPreview")) 
 const SecondaryDesignPreview = import.meta.env.DEV ? lazy(() => import("./dev/SecondaryDesignPreview")) : null;
 const StagePreview = import.meta.env.DEV ? lazy(() => import("./dev/StagePreview")) : null;
 const LobbyOverlaysPreview = import.meta.env.DEV ? lazy(() => import("./dev/LobbyOverlaysPreview")) : null;
+const SimPreview = import.meta.env.DEV ? lazy(() => import("./components/story-sim/dev/SimPreview")) : null; // [스토리 시뮬레이터] 개발 전용
 
 /**
  * 보호 라우트 — 비로그인 시 /login으로 보내되, 원래 목적지를 저장해
@@ -127,6 +136,7 @@ function App() {
           {import.meta.env.DEV && <Route path="/__design/secondary" element={<Suspense fallback={null}><SecondaryDesignPreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/stage" element={<Suspense fallback={null}><StagePreview /></Suspense>} />}
           {import.meta.env.DEV && <Route path="/__design/overlays" element={<Suspense fallback={null}><LobbyOverlaysPreview /></Suspense>} />}
+          {import.meta.env.DEV && <Route path="/__design/sim" element={<Suspense fallback={null}><SimPreview /></Suspense>} />}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/oauth2/success" element={<OAuthSuccessPage />} />
           {/* [C-1.5 / D-30] 성인인증 팝업 콜백 브리지.
@@ -244,7 +254,7 @@ function App() {
             path="/v2/chat/:roomId"
             element={
               <ProtectedRoute>
-                <ChatPageV2 />
+                <ChatPageV2Route />
               </ProtectedRoute>
             }
           />

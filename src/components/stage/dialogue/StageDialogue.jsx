@@ -76,6 +76,9 @@ export default function StageDialogue({
   onSelectDialogueOption,
   showStoryActions = false,
   onStoryAction,
+  // [스토리 시뮬레이터] ?sim=1 일 때만 채워진다(aichat docs/73 §H). null이면 이 화면은 종전과 같다.
+  //   { lead, hideActions, nameTag, userTagFor, above, composerLead, bar, onLineDone }
+  sim = null,
 }) {
   const { reduce } = useStageMotion();
   const [input, setInput] = useState("");
@@ -178,6 +181,14 @@ export default function StageDialogue({
   const showNext = canAdvance && !(storyV2Mode && isEvent && line.done && !hasNextScene);
   const empty = !scene?.dialogue && !scene?.narration && !isTyping;
 
+  // [스토리 시뮬레이터] 지켜보기가 "글이 다 찍혔다"를 알아야 다음으로 넘어간다. bar가 있으면 입력창·선택지 자리를 대신한다.
+  const simBar = sim?.bar ?? null;
+  const simLineDone = sim?.onLineDone;
+  const simLineText = line.done && !isTyping && !voicePending ? fullLine : null;
+  useEffect(() => {
+    if (simLineDone) simLineDone(simLineText);
+  }, [simLineDone, simLineText]);
+
   return (
     <div
       data-stage="dialogue"
@@ -208,6 +219,9 @@ export default function StageDialogue({
               transition={{ duration: DUR.line, ease: EASE.out }}
               className="self-end max-w-[84%] px-3 py-2 rounded-[14px] rounded-br-[4px] border border-stage-line bg-[rgba(210,195,250,0.16)] text-st-ui text-stage-tx1 line-clamp-2"
             >
+              {sim?.userTagFor && sim.userTagFor === lastUserText ? (
+                <span className="mr-1.5 px-[7px] py-px rounded-full border border-lc-teal/45 text-st-meta font-bold text-lc-teal">대역</span>
+              ) : null}
               <b className="mr-1.5 font-bold text-stage-accent">나</b>{lastUserText}
             </motion.p>
           ) : null}
@@ -231,6 +245,7 @@ export default function StageDialogue({
                   style={{ background: isNpc ? "#9aa0b8" : nameColor, boxShadow: `0 0 12px ${isNpc ? "transparent" : nameColor}` }}
                 />
                 <span className="truncate">{speakerName}</span>
+                {sim?.nameTag ?? null}
               </motion.div>
             </AnimatePresence>
 
@@ -362,7 +377,8 @@ export default function StageDialogue({
 
         {/* 스토리 — 선택지 · 행동 칩 */}
         {/* 글이 다 찍힌 뒤에 뜬다 — 읽기 전에 고르라고 내밀지 않는다 */}
-        {showComposer && storyV2Mode && line.done ? (
+        {showComposer && sim?.above ? sim.above : null}
+        {showComposer && storyV2Mode && line.done && !simBar ? (
           <StoryChoices
             options={dialogueOptions}
             onSelect={onSelectDialogueOption}
@@ -372,12 +388,14 @@ export default function StageDialogue({
             actionsDisabled={isTyping}
             turnCue={isEvent}
             extra={drawChip}
+            lead={sim?.lead ?? null}
+            hiddenActions={sim?.hideActions ?? null}
           />
         ) : null}
 
         {/* 안내 카드 — 에너지 */}
         <AnimatePresence>
-          {showComposer && blocked ? (
+          {showComposer && blocked && !simBar ? (
             <Notice
               key="energy"
               tone="energy"
@@ -390,8 +408,9 @@ export default function StageDialogue({
         </AnimatePresence>
 
         {/* 입력창 */}
-        {showComposer ? (
+        {showComposer && !simBar ? (
           <form onSubmit={submit} className="relative flex items-end gap-2">
+            {sim?.composerLead ?? null}
             <AnimatePresence>
               {canDirector ? (
                 <motion.button
@@ -480,6 +499,7 @@ export default function StageDialogue({
             </motion.button>
           </form>
         ) : null}
+        {simBar}
       </motion.div>
     </div>
   );

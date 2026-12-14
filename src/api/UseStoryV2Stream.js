@@ -65,8 +65,9 @@ export async function sendV2Action(roomId, actionType, actionPayload, callbacks,
  * @param {object} callbacks  {onFirstScene, onFinalResult, onError}
  * @param {AbortController} abortController
  */
-export async function sendV2Opening(roomId, callbacks, abortController) {
-  return _ssePostV2(getStoryV2OpeningStreamUrl(roomId), {}, callbacks, abortController);
+export async function sendV2Opening(roomId, callbacks, abortController, path = null) {
+  // [스토리 시뮬레이터] path — 가정 방의 첫 장면은 /sims/{simId}/opening/stream (같은 이벤트, aichat docs/73 §H-3)
+  return _ssePostV2(path || getStoryV2OpeningStreamUrl(roomId), {}, callbacks, abortController);
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

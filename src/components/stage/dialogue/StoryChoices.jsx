@@ -26,7 +26,9 @@ const ACTIONS = [
   { type: "MOVE", label: "장소 이동", icon: MapPin },
 ];
 
-export default function StoryChoices({ options = [], onSelect, actions = false, onAction, disabled = false, actionsDisabled = false, turnCue = false, extra = null }) {
+// [스토리 시뮬레이터] lead = 행동 칩 줄 맨 앞(「만약에…」 칩), hiddenActions = 가정 방에서 숨기는 행동(장소 이동·시간 보내기).
+//   둘 다 ?sim=1 일 때만 채워진다 — 비어 있으면 종전과 같다 (aichat docs/73 §H).
+export default function StoryChoices({ options = [], onSelect, actions = false, onAction, disabled = false, actionsDisabled = false, turnCue = false, extra = null, lead = null, hiddenActions = null }) {
   const { reduce } = useStageMotion();
   const sig = options.join("\u0001");
   const [st, setSt] = useState({ sig, picked: -1, folded: false });
@@ -120,7 +122,8 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
 
       {actions || extra ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="이야기 진행">
-          {(actions ? ACTIONS : []).map(({ type, label, icon: Icon }) => (
+          {actions ? lead : null}
+          {(actions ? ACTIONS.filter((a) => !hiddenActions?.includes(a.type)) : []).map(({ type, label, icon: Icon }) => (
             <motion.button
               key={type}
               type="button"

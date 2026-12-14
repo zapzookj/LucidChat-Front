@@ -9,6 +9,8 @@ import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 import CharacterDisplay, { spriteUrlFor } from "../components/CharacterDisplay";
 import { isStageEnabled, stageFootVariant } from "../components/stage/flags";
+import { isSimEnabled } from "../components/story-sim/flags"; // [스토리 시뮬레이터] ?sim=1 (aichat docs/73 §H)
+import useStorySim from "../components/story-sim/useStorySim";
 import { TopBar as StageTopBar, MenuSheet as StageMenuSheet } from "../components/stage/system";
 import { RelationPanel, ProfilePanel, PromotionCeremony, HeroinePanel, HistoryPanel, heroineHexByName } from "../components/stage/panels";
 import { StageDialogue, ThoughtBubble as StageThoughtBubble, statusKo } from "../components/stage/dialogue";
@@ -135,6 +137,9 @@ const ChatPage = () => {
   // [채팅 무대 3단계] ?stage=1 — 상단 바·메뉴를 새 것으로 바꾼다. 꺼져 있으면 종전 그대로.
   const stageUi = isStageEnabled();
   const stageFoot = stageFootVariant(); // 스탠딩 아래쪽 처리(비교용 스위치 — docs/70 M-16)
+  // [스토리 시뮬레이터 「만약에…」] 숨은 입구 ?sim=1 + 새 무대일 때만. 꺼져 있으면 아래 sim 조각은 전부 null이다(aichat docs/73 §H).
+  const simOn = stageUi && isSimEnabled();
+  const simStreamErrorRef = useRef(null);
   const [showStageProfile, setShowStageProfile] = useState(false); // [채팅 무대 5단계] 스토리에는 프로필 입구가 없었다 — 관계 보기에서 건너간다
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
@@ -662,6 +667,8 @@ const ChatPage = () => {
    *         호출부가 자기 폴백(V1-모드 메시지 경로의 폴백 씬 등)을 이어서 하라는 뜻.
    */
   const handleV2StreamError = useCallback((err, fallbackMessage) => {
+    // [스토리 시뮬레이터] 가정 방의 409(SIM_FINISHED)는 오류가 아니라 끝 — 조종부가 먼저 본다. ?sim=1이 아니면 ref가 비어 있다.
+    if (simStreamErrorRef.current?.(err)) return true;
     if (err?.errorCode === "INSUFFICIENT_ENERGY" || err?.status === 402) {
       sfx.locked();
       handleOpenStoreV2("energy");
@@ -1457,7 +1464,9 @@ const ChatPage = () => {
           // A network failure must not create a second opening in an existing room.
           // [docs/55 Carry-Over] 자유 모드에서 이식된 로그(imported)만 있는 방도 '새 방' — 오프닝(재회)을 한 번 받아야 한다.
           //   백엔드 멱등 가드(countByRoomIdAndImportedFromRoomIdIsNull)와 같은 축. 빈 배열은 every=true로 종전과 동일.
-          const needsOpening = logs.every((l) => l.imported) && !v2Detail.endingReached;
+          // [스토리 시뮬레이터] 가정 방은 본편 오프닝·입장 연출을 타지 않는다 — 첫 장면은 조종부가 /sims/{id}/opening/stream으로 연다(aichat docs/73 §H-3).
+          const simRoom = simOn && !!v2Detail.simulation;
+          const needsOpening = !simRoom && logs.every((l) => l.imported) && !v2Detail.endingReached;
           setOpeningCandidateRoomId(needsOpening ? roomId : null);
           setIntroStep(needsOpening ? 'door' : 'none');
           // [Scene-Polish D] 씬 복원 K-윈도우 판정 입력 — 방 로그 총수(Spring Page.totalElements) 전달
@@ -2244,11 +2253,13 @@ const ChatPage = () => {
   //    유저가 먼저 행동하는 구조 ❌ → 진입 즉시 도입을 자동 스트리밍(기존 로딩 애니메이션 활용).
   //    백엔드 generateOpeningStream이 멱등(로그 존재 시 빈 완료)이라 중복 발사에도 안전.
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  const fireOpeningV2 = useCallback(async (heroinesSnapshotArg) => {
-    if (!introMountedRef.current || introRoomRef.current !== roomId) return;
-    if (openingFiredRef.current) return;
+  // [스토리 시뮬레이터] simOpening = { path, onFail } — 가정 방 첫 장면. 같은 렌더러로 그리고, 실패는 입장 연출 대신 조종부가 알린다.
+  const fireOpeningV2 = useCallback(async (heroinesSnapshotArg, simOpening = null) => {
+    // [스토리 시뮬레이터] 건너뛴 경우 false — 조종부가 다시 시도할 수 있게(기존 호출부는 반환값을 쓰지 않는다)
+    if (!introMountedRef.current || introRoomRef.current !== roomId) return false;
+    if (openingFiredRef.current) return false;
     // [적대적 검토 회귀] 진행 중인 턴이 있으면 이번엔 건너뛴다 — 플래그를 세우지 않아 재시도된다.
-    if (isSseBusy()) return;
+    if (isSseBusy()) return false;
     openingFiredRef.current = true;
     setOpeningReady(false);
     setIntroError(null);
@@ -2307,7 +2318,8 @@ const ChatPage = () => {
       setAwaitingFinalResult(false);
       // Only an explicit retry rechecks history and starts another opening.
       openingFailed = true;
-      if (!firstSceneReceived) setIntroError("첫 장면을 준비하지 못했어요. 다시 시도해 주세요.");
+      if (!firstSceneReceived && simOpening) simOpening.onFail?.(err);
+      else if (!firstSceneReceived) setIntroError("첫 장면을 준비하지 못했어요. 다시 시도해 주세요.");
       else showToast("첫 장면은 준비됐지만 연결이 끊겼어요. 잠시 후 다시 대화해 주세요.", "warning");
       console.warn("[V2-Opening] failed:", err);
     };
@@ -2361,7 +2373,7 @@ const ChatPage = () => {
       onError: handleOpeningError,
     };
     try {
-      await sendV2Opening(roomId, openingCallbacks, openingAbort);
+      await sendV2Opening(roomId, openingCallbacks, openingAbort, simOpening?.path || null);
     } catch (err) {
       handleOpeningError(err);
     } finally {
@@ -2373,7 +2385,8 @@ const ChatPage = () => {
     if ((!firstSceneReceived || !finalResultReceived) && !openingFailed && isOpeningActive()) {
       setIsTyping(false);
       setAwaitingFinalResult(false);
-      if (!firstSceneReceived) setIntroError("첫 장면을 받지 못했어요. 다시 준비하거나 로비로 돌아갈 수 있어요.");
+      if (!firstSceneReceived && simOpening) simOpening.onFail?.(null);
+      else if (!firstSceneReceived) setIntroError("첫 장면을 받지 못했어요. 다시 준비하거나 로비로 돌아갈 수 있어요.");
       else showToast("첫 장면은 준비됐지만 연결이 끊겼어요. 잠시 후 다시 대화해 주세요.", "warning");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3574,6 +3587,29 @@ const ChatPage = () => {
   // 스토리는 말하는 인물마다 색이 있다(운영 지난 대화와 같은 순서). 이름표 막대도 그 색을 쓴다.
   const stageSpeakerColor = isV2 ? heroineHexByName(stageSpeakerName, v2Room?.heroines) : specOf(stageEmotion).color;
 
+  // ━━━ [스토리 시뮬레이터 「만약에…」] 조종부 — simOn이 false면 상태만 만들고 API를 부르지 않으며 모든 조각이 null이다(aichat docs/73 §H) ━━━
+  const storySim = useStorySim({
+    on: simOn && isV2,
+    roomId,
+    v2Room,
+    isLoading,
+    isTyping,
+    awaitingFinalResult,
+    sceneQueueLength: sceneQueue.length,
+    messages,
+    energy,
+    sendCost: v2SendCost,
+    mobile: isMobile,
+    navigate,
+    showToast,
+    errorRef: simStreamErrorRef,
+    send: handleSendMessageV2,
+    nextScene: handleNextScene,
+    opening: fireOpeningV2,
+    openStore: handleOpenStoreV2,
+    openHistory: () => setShowHistory(true),
+  });
+
   if (entryLoadError || !roomInfo || (isLoading && introStep !== 'door')) {
     return <EntryPreparation error={entryLoadError} onRetry={() => window.location.reload()} onLeave={() => navigate('/')} />;
   }
@@ -3595,6 +3631,7 @@ const ChatPage = () => {
         enableKenBurns={isV2}
       />
       {stageUi && <StageTint perf={stagePerf} />}
+      {storySim.backdrop /* [스토리 시뮬레이터] 가정 방 배경(무인도 그림·상상 배경) — ?sim=1이 아니면 null */}
 
       {/* [Phase 4] Audio Engine (BGM + Ambience + SFX) */}
       <AudioEngine 
@@ -3929,6 +3966,7 @@ const ChatPage = () => {
             void handleSendActionV2(type);
           }
         }}
+        sim={storySim.dialogue /* [스토리 시뮬레이터] ?sim=1이 아니면 null */}
       />}
 
       {/* [Phase 7-V2 Pivot] dialogue_options + 액션바는 DialogueBox 내부로 통합됨 — 외부 중복 컴포넌트 제거 */}
@@ -4273,7 +4311,8 @@ const ChatPage = () => {
       {stageUi && introStep !== 'door' && (
         <StageTopBar
           mobile={isMobile}
-          onBack={() => navigate("/")}
+          onBack={storySim.onBack || (() => navigate("/"))}
+          backLabel={storySim.backLabel}
           title={isV2 ? v2Room?.worldDisplayName : roomInfo?.characterName}
           subtitle={isV2 && v2Room
             ? [v2Room.currentDay != null ? `${v2Room.currentDay}일차` : null, v2Room.currentDayPart ? dayPartLabel(v2Room.currentDayPart) : null, v2Room.currentUserLocationDisplayName].filter(Boolean).join(" · ")
@@ -4288,6 +4327,9 @@ const ChatPage = () => {
           menuDot={!!roomInfo?.secretModeActive}
         />
       )}
+      {/* [스토리 시뮬레이터] 가정 프레임·띠 + 상황 만들기·보관함·끝 카드 시트 — ?sim=1이 아니면 둘 다 null */}
+      {introStep !== 'door' && storySim.chrome}
+      {storySim.sheets}
       {stageUi && (
         <StageMenuSheet
           open={showSettings}
