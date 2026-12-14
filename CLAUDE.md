@@ -55,5 +55,7 @@
 - Tailwind 단일 체계(tailwind.config.js의 `lobby.*` 색·`lb-*` 타입 토큰 사용). 인라인 style은
   그라데이션 등 토큰화 불가 값에만.
 - framer-motion은 절제: 탭 전환 enter-only 1회, 카드 호버 변형 정도. 이중 페이드 금지.
+  - **새 로비(`src/pages/lobby2`, `?lobby=1`)에는 이 항목이 적용되지 않는다** — 2026-12-14 종원 확정(aichat `docs/19_assets/decisions_confirmed.md` P-5: "로비 모션을 무대 수준으로 올린다"). 새 로비는 등장·눌림·전환에 `src/design/motion.js` 값을 쓴다. 숫자를 컴포넌트에 직접 적지 않는 규칙과 "이중 페이드 금지"는 그대로다.
+  - 새 로비의 그림은 전부 `src/design/LcImage.jsx`로 그린다(다 받은 뒤에만 나타난다 — 위에서부터 그려지는 모습을 보이지 않는다). 주소는 `src/design/image.js`의 `imageSrc()`로 고른다.
 - 모든 클릭 요소는 button 또는 href 있는 a(div+onClick 금지). 동적 Tailwind 클래스 합성 금지
   (JIT — 전체 클래스 문자열만).

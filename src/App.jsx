@@ -16,6 +16,7 @@ import StoryTab from "./pages/lobby/StoryTab";
 import ArchiveTab from "./pages/lobby/ArchiveTab";
 import FirstMeetPage from "./pages/lobby/FirstMeetPage";
 import { savePendingAction } from "./utils/postLogin";
+import { isLobby2Enabled, isPlaygroundTabEnabled } from "./pages/lobby2/flags";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 
 // [채팅 무대 1단계] 로비 밖 화면은 들어갈 때 불러온다 (aichat docs/70 M-4).
@@ -31,6 +32,17 @@ const TheaterEndingCredits = lazy(() => import("./pages/TheaterEndingCredits"));
 const TheaterArchivePage = lazy(() => import("./pages/TheaterArchivePage"));
 const StudioPage = lazy(() => import("./pages/StudioPage"));
 const StudioWorldPage = lazy(() => import("./pages/StudioWorldPage"));
+
+// [로비 개편 R3] 새 로비 — 스위치(?lobby=1, 기본 꺼짐) 뒤. 켰을 때만 조각을 받는다(aichat docs/71).
+const LOBBY2 = isLobby2Enabled();
+const LOBBY2_PLAYGROUND = LOBBY2 && isPlaygroundTabEnabled();
+const LobbyShell2 = lazy(() => import("./pages/lobby2/LobbyShell2"));
+const HomeTab2 = lazy(() => import("./pages/lobby2/HomeTab2"));
+const StoryTab2 = lazy(() => import("./pages/lobby2/StoryTab2"));
+const ArchiveTab2 = lazy(() => import("./pages/lobby2/ArchiveTab2"));
+const PlaygroundTab = lazy(() => import("./pages/lobby2/PlaygroundTab"));
+/** 새 로비의 탭 안쪽을 받는 동안 — 셸(상단·탭)은 그대로 두고 안쪽만 비워 둔다. */
+const TabFallback = () => <div className="min-h-[60vh]" aria-hidden="true" />;
 
 /** 화면 조각을 받는 동안 보이는 바탕 — 로비·무대와 같은 먹색이라 깜빡이지 않는다. */
 const RouteFallback = () => <div className="fixed inset-0 bg-lobby-bg" aria-hidden="true" />;
@@ -130,16 +142,18 @@ function App() {
           <Route path="/payment/callback" element={<PaymentCallbackPage />} />
 
           {/* ═══ 플랫폼형 로비 셸 — 게스트 진입 허용 ═══ */}
-          <Route element={<LobbyShell />}>
-            <Route path="/" element={<HomeTab />} />
+          <Route element={LOBBY2 ? <LobbyShell2 /> : <LobbyShell />}>
+            <Route path="/" element={LOBBY2 ? <Suspense fallback={<TabFallback />}><HomeTab2 /></Suspense> : <HomeTab />} />
             {/* [R2] 세계관 탭 → '스토리' 개명 (기능형 라벨 확정) — 구 경로는 리다이렉트 */}
-            <Route path="/story" element={<StoryTab />} />
+            <Route path="/story" element={LOBBY2 ? <Suspense fallback={<TabFallback />}><StoryTab2 /></Suspense> : <StoryTab />} />
+            {/* [로비 개편 R3] 플레이그라운드 탭 자리 — 새 로비 + 탭 스위치가 둘 다 켜졌을 때만 */}
+            {LOBBY2_PLAYGROUND && <Route path="/playground" element={<Suspense fallback={<TabFallback />}><PlaygroundTab /></Suspense>} />}
             <Route path="/worlds" element={<Navigate to="/story" replace />} />
             <Route
               path="/archive"
               element={
                 <ProtectedRoute>
-                  <ArchiveTab />
+                  {LOBBY2 ? <Suspense fallback={<TabFallback />}><ArchiveTab2 /></Suspense> : <ArchiveTab />}
                 </ProtectedRoute>
               }
             />

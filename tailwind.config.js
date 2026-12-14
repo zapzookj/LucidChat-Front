@@ -136,11 +136,17 @@ export default {
         'curtain-breath': 'curtainBreath 6s ease-in-out infinite',
         // [Phase I] 극장 간판 글자 흐릿한 빛
         'marquee-shimmer': 'marqueeShimmer 3.5s ease-in-out infinite',
+        // [공용] 그림이 오기 전 자리 표시 — 빛이 한 번씩 지나간다
+        'lc-sheen': 'lcSheen 1.6s ease-in-out infinite',
       },
       keyframes: {
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
+        },
+        lcSheen: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(100%)' },
         },
         curtainBreath: {
           '0%, 100%': { transform: 'scaleX(1)' },

@@ -44,6 +44,11 @@ export const TYPE = Object.freeze({
   chip: ["13.5px", { lineHeight: "1.3", fontWeight: "600" }], // 칩·작은 버튼
   meta: ["12.5px", { lineHeight: "1.5" }], // 메타. tx2를 쓸 수 있는 최소 크기
   title: ["17px", { lineHeight: "1.35", fontWeight: "800" }], // 시트·패널 제목
+  // 로비처럼 넓은 화면의 큰 글자 (2026-12-14 로비 개편에서 추가)
+  card: ["18px", { lineHeight: "1.3", fontWeight: "800" }], // 카드 이름
+  h2: ["22px", { lineHeight: "1.3", fontWeight: "800" }], // 구획 제목
+  h1: ["30px", { lineHeight: "1.25", fontWeight: "800" }], // 화면 제목
+  hero: ["44px", { lineHeight: "1.1", fontWeight: "800" }], // 무대 이름표
 });
 
 /** 모서리. 칩·알약은 rounded-full. */
@@ -55,6 +60,7 @@ export const TAP = "44px";
 /** 그림자. 무대에서 실제로 쓰인 세 단 + 속마음. */
 export const SHADOW = Object.freeze({
   pop: "0 12px 34px rgba(0,0,0,0.45)", // 떠 있는 카드·작업 카드
+  lift: "0 22px 50px rgba(0,0,0,0.5)", // 호버로 떠오른 카드
   modal: "0 20px 60px rgba(0,0,0,0.6)", // 화면 가운데 뜨는 그림·모달
   sheet: "0 -18px 60px rgba(0,0,0,0.5)", // 시트·옆 패널
   bubble: "0 10px 30px rgba(80,30,150,0.45)", // 속마음 말풍선 (색 이름과 겹치면 Tailwind가 그림자 색 규칙을 하나 더 만든다 — 이름을 겹치지 말 것)
