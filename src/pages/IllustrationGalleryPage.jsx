@@ -5,7 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Download, X, Image, Sparkles } from 'lucide-react';
 import api from '../api/axios';
 import { sfx } from '../utils/sfx';
-import { EmptyState, ErrorState } from './lobby/lobbyUi';
+import { EmptyState, ErrorState } from './lobby2/lobby2Ui';
+import LcImage from '../design/LcImage';
+import { imageSrc } from '../design/image';
+import { TRANSITION, STAGGER } from '../design/motion';
+
+// [로비 개편 R3] 겉모습만 lc-* 토큰으로 — 디자인 정본: aichat docs/71_assets/lobby_redesign_mockup_r3.html '일러스트'
+const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-accent';
+const TILE_FALLBACK = (
+  <span className="absolute inset-0 grid place-items-center text-lc-tx2"><Image size={26} strokeWidth={1.6} /></span>
+);
 
 /**
  * [Phase 5.5-Illust] 일러스트 갤러리
@@ -60,14 +69,15 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
     <AnimatePresence>
       {viewerImage && (
         <motion.div
-          className="fixed inset-0 z-[300] bg-black flex items-center justify-center"
+          className="fixed inset-0 z-[300] bg-lc-ink flex items-center justify-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={TRANSITION.quick}
           onClick={() => { uiClick(); setViewerImage(null); }}
         >
           <button
-            className="absolute top-5 right-5 z-10 w-10 h-10 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center text-white/70 hover:text-white"
+            className={`absolute top-4 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-lc-line bg-lc-ink/55 text-lc-tx0 backdrop-blur-lc transition-colors duration-150 hover:bg-lc-ink/75 sm:top-5 sm:right-5 ${FOCUS_RING}`}
             onClick={() => { uiClick(); setViewerImage(null); }}
           >
             <X size={20} />
@@ -84,11 +94,11 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
           />
 
           {/* 하단 정보 */}
-          <div className="absolute bottom-0 left-0 right-0 p-5 bg-gradient-to-t from-black/90 to-transparent">
-            <div className="flex items-end justify-between">
-              <div>
-                <p className="text-white font-bold">{viewerImage.characterName}</p>
-                <p className="text-white/40 text-xs mt-0.5">
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-lc-ink/90 to-transparent p-4 pt-10 sm:p-5 sm:pt-12">
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-lc-name text-lc-tx0">{viewerImage.characterName}</p>
+                <p className="mt-0.5 text-lc-meta text-lc-tx1">
                   {viewerImage.createdAt?.split('T')[0]}
                   {viewerImage.emotion && ` · ${viewerImage.emotion}`}
                 </p>
@@ -97,7 +107,7 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
                 href={viewerImage.imageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 text-white/80 text-xs hover:bg-white/20 transition"
+                className={`flex min-h-lc-tap flex-none items-center gap-1.5 rounded-lc-1 border border-lc-line-strong bg-lc-surface/70 px-4 text-lc-chip text-lc-tx0 backdrop-blur-lc transition-colors duration-150 hover:bg-lc-surface2 ${FOCUS_RING}`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <Download size={14} />
@@ -115,37 +125,32 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
     return (
       <div>
         {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="aspect-[4/3] rounded-xl border border-white/[0.09] bg-white/[0.05] animate-pulse" />
+              <div key={i} className="aspect-[4/3] rounded-lc-2 border border-lc-line bg-lc-surface/60 animate-pulse motion-reduce:animate-none" />
             ))}
           </div>
         ) : loadError ? (
           <ErrorState onRetry={() => loadGallery(null)} />
         ) : illustrations.length === 0 ? (
           <EmptyState
+            icon={Image}
             title="수집한 장면이 아직 없어요"
             desc="이야기 속 특별한 순간이 그림으로 남아요"
             ctaLabel="캐릭터 만나러 가기"
             onCta={() => navigate('/')}
           />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
             {illustrations.map((illust) => (
               <button
                 key={illust.id}
                 onClick={() => setViewerImage(illust)}
-                className="relative aspect-[4/3] rounded-xl overflow-hidden border border-white/[0.09] hover:border-violet-400/45 transition-colors"
+                className={`relative isolate aspect-[4/3] overflow-hidden rounded-lc-2 border border-lc-line bg-lc-surface transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-lc-line-strong hover:shadow-lc-lift motion-reduce:transition-colors motion-reduce:hover:translate-y-0 ${FOCUS_RING}`}
               >
-                <img
-                  src={illust.imageUrl}
-                  alt={`${illust.characterName} 일러스트`}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  loading="lazy"
-                  draggable={false}
-                />
-                <span className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-b from-transparent to-black/70" />
-                <span className="absolute left-2.5 right-2.5 bottom-2 text-lb-meta font-semibold text-white/[0.92] truncate text-left">
+                <LcImage src={imageSrc(illust.imageUrl, 320)} fallback={TILE_FALLBACK} />
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-lc-ink/90 to-transparent" aria-hidden="true" />
+                <span className="absolute left-3 right-3 bottom-2.5 truncate text-left text-lc-chip text-lc-tx0">
                   {illust.characterName}{illust.emotion ? ` — ${illust.emotion}` : ''}
                 </span>
               </button>
@@ -163,22 +168,22 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[250] flex flex-col"
-        style={{ background: 'linear-gradient(180deg, #0a0614 0%, #120a24 100%)' }}
+        className="fixed inset-0 z-[250] flex flex-col bg-lc-bg"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        transition={TRANSITION.quick}
       >
         {/* ═══ Header ═══ */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <button onClick={onClose} className="text-white/50 hover:text-white transition">
-            <ArrowLeft size={24} />
+        <div className="flex items-center justify-between px-3 pt-3 pb-2 sm:px-4 sm:pt-4">
+          <button onClick={onClose} className={`grid h-11 w-11 place-items-center rounded-full text-lc-tx1 transition-colors duration-150 hover:bg-white/5 hover:text-lc-tx0 ${FOCUS_RING}`}>
+            <ArrowLeft size={22} />
           </button>
-          <h1 className="text-white font-bold text-lg flex items-center gap-2">
-            <Sparkles size={18} className="text-purple-400" />
+          <h1 className="flex items-center gap-2 text-lc-title text-lc-tx0">
+            <Sparkles size={18} className="text-lc-accent" />
             일러스트 갤러리
           </h1>
-          <div className="w-6" /> {/* 스페이서 */}
+          <div className="w-11" /> {/* 스페이서 */}
         </div>
 
         {/* ═══ 캐릭터 필터 탭 ═══ */}
@@ -186,10 +191,10 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
             <button
               onClick={() => setSelectedChar(null)}
-              className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition ${
+              className={`min-h-lc-tap shrink-0 rounded-full border px-4 text-lc-chip transition-colors duration-150 ${FOCUS_RING} ${
                 selectedChar === null
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-white/5 text-white/40 hover:bg-white/10'
+                  ? 'border-transparent bg-lc-accent text-lc-accent-ink'
+                  : 'border-lc-line bg-lc-surface/70 text-lc-tx1 hover:bg-lc-surface2 hover:text-lc-tx0'
               }`}
             >
               전체
@@ -198,10 +203,10 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
               <button
                 key={char.id}
                 onClick={() => setSelectedChar(char.id)}
-                className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition ${
+                className={`min-h-lc-tap shrink-0 rounded-full border px-4 text-lc-chip transition-colors duration-150 ${FOCUS_RING} ${
                   selectedChar === char.id
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-white/5 text-white/40 hover:bg-white/10'
+                    ? 'border-transparent bg-lc-accent text-lc-accent-ink'
+                    : 'border-lc-line bg-lc-surface/70 text-lc-tx1 hover:bg-lc-surface2 hover:text-lc-tx0'
                 }`}
               >
                 {char.name}
@@ -215,54 +220,48 @@ const IllustrationGalleryPage = ({ isOpen = false, onClose, characters = [], emb
           {loading ? (
             <div className="flex items-center justify-center h-40">
               <motion.div
-                className="w-8 h-8 border-2 border-purple-400/30 border-t-purple-400 rounded-full"
+                className="w-8 h-8 border-2 border-lc-accent/30 border-t-lc-accent rounded-full"
                 animate={{ rotate: 360 }}
                 transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
               />
             </div>
           ) : illustrations.length === 0 ? (
             <div className="text-center py-20">
-              <Image size={48} className="text-white/10 mx-auto mb-4" />
-              <p className="text-white/30 text-sm">아직 수집된 일러스트가 없습니다</p>
-              <p className="text-white/15 text-xs mt-1">대화 중 특별한 순간에 일러스트를 생성해보세요</p>
+              <Image size={48} className="text-lc-tx2 mx-auto mb-4" />
+              <p className="text-lc-ui text-lc-tx1">아직 수집된 일러스트가 없습니다</p>
+              <p className="text-lc-meta text-lc-tx2 mt-1">대화 중 특별한 순간에 일러스트를 생성해보세요</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {illustrations.map((illust, idx) => (
                 <motion.div
                   key={illust.id}
-                  className="relative aspect-square rounded-xl overflow-hidden cursor-pointer group"
-                  style={{
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
-                  }}
+                  className="group relative isolate aspect-square cursor-pointer overflow-hidden rounded-lc-2 border border-lc-line bg-lc-surface shadow-lc-pop"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
+                  transition={{ ...TRANSITION.quick, delay: idx * STAGGER.list }}
                   onClick={() => { sfx.click(); setViewerImage(illust); }}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
-                  <img
-                    src={illust.imageUrl}
-                    alt={`${illust.characterName} illustration`}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    loading="lazy"
-                  />
+                  <span className="sr-only">{illust.characterName} 일러스트</span>
+                  <span className="absolute inset-0 transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                    <LcImage src={imageSrc(illust.imageUrl, 480)} fallback={TILE_FALLBACK} />
+                  </span>
 
                   {/* 오버레이 */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="absolute bottom-2 left-2 right-2">
-                      <p className="text-white text-xs font-bold">{illust.characterName}</p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                  <div className="absolute inset-0 bg-gradient-to-t from-lc-ink/85 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                      <p className="break-keep text-lc-chip text-lc-tx0">{illust.characterName}</p>
+                      <div className="flex items-center gap-1.5 mt-1">
                         {illust.triggerType === 'PROMOTION' && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">승급</span>
+                          <span className="rounded-full border border-lc-line bg-lc-ink/60 px-2 py-0.5 text-[12px] font-semibold text-lc-warn">승급</span>
                         )}
                         {illust.triggerType === 'ENDING' && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">엔딩</span>
+                          <span className="rounded-full border border-lc-line bg-lc-ink/60 px-2 py-0.5 text-[12px] font-semibold text-lc-thought">엔딩</span>
                         )}
                         {illust.triggerType === 'MANUAL' && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">수동</span>
+                          <span className="rounded-full border border-lc-line bg-lc-ink/60 px-2 py-0.5 text-[12px] font-semibold text-lc-accent">수동</span>
                         )}
                       </div>
                     </div>

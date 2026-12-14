@@ -7,6 +7,8 @@ import { HelperBlock, QuickReplyBar, RichText } from "./HelperBlocks";
 import {
   COPY, GREETING_CHIPS, GREETING_LINES, HELPER_INPUT_MAX, HELPER_NAME, HELPER_ROLE, HELPER_ROLE_LINE,
 } from "./helperConfig";
+import { Button } from "../../design/ui";
+import { TRANSITION } from "../../design/motion";
 
 /**
  * 도우미 패널 (aichat docs/69 §6·§9-2 · 목업 데스크톱/모바일 패널).
@@ -21,13 +23,17 @@ import {
 
 const quotaLeft = (q) => (q ? Math.max(0, q.limit - q.used) : null);
 
+// [로비 개편 R3] 새 로비 말씨 — lc-* 토큰만 (정본: aichat docs/71_assets/lobby_redesign_mockup_r3.html '노아')
+const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-accent";
+const BANNER_BTN = `grid h-11 w-11 place-items-center rounded-full border border-lc-line bg-lc-ink/55 text-lc-tx0 backdrop-blur-lc transition-colors hover:bg-lc-ink/75 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`;
+
 function Bubble({ who, children }) {
   return who === "user" ? (
-    <div className="max-w-[88%] self-end whitespace-pre-wrap break-words rounded-2xl rounded-tr-[5px] border border-lobby-accent/25 bg-lobby-accent/[0.16] px-[13px] py-[9px] text-sm leading-relaxed text-lobby-tx0">
+    <div className="max-w-[88%] self-end whitespace-pre-wrap break-words rounded-lc-2 rounded-tr-[4px] border border-lc-accent/30 bg-lc-accent/[0.14] px-3.5 py-2.5 text-lc-ui leading-relaxed text-lc-tx0">
       {children}
     </div>
   ) : (
-    <div className="max-w-[88%] self-start break-words rounded-2xl rounded-tl-[5px] border border-white/[0.09] bg-lobby-surface2 px-[13px] py-[9px] text-sm leading-relaxed text-lobby-tx0">
+    <div className="max-w-[88%] self-start break-words rounded-lc-2 rounded-tl-[4px] border border-lc-line bg-lc-ink/50 px-3.5 py-2.5 text-lc-ui leading-relaxed text-lc-tx0">
       {children}
     </div>
   );
@@ -35,10 +41,10 @@ function Bubble({ who, children }) {
 
 function Typing({ text }) {
   return (
-    <div className="flex items-center gap-2 self-start rounded-[14px] border border-dashed border-white/[0.12] bg-white/[0.03] px-3 py-2 text-[12.5px] text-lobby-tx1">
+    <div className="flex items-center gap-2 self-start rounded-lc-1 border border-dashed border-lc-line-strong bg-lc-ink/30 px-3 py-2 text-lc-meta text-lc-tx1">
       <span className="flex gap-1" aria-hidden="true">
         {[0, 1, 2].map((i) => (
-          <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-lobby-accent" style={{ animationDelay: `${i * 0.2}s` }} />
+          <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-lc-accent motion-reduce:animate-none" style={{ animationDelay: `${i * 0.2}s` }} />
         ))}
       </span>
       {text}
@@ -50,13 +56,13 @@ function Typing({ text }) {
 function ReportControl({ message, onReport }) {
   const [stage, setStage] = useState("idle"); // idle | form | sending | done | error
   const [reason, setReason] = useState("");
-  if (stage === "done") return <p className="self-start pl-1 text-[12.5px] text-lobby-tx2">신고가 접수됐어요. 확인 후 조치할게요.</p>;
+  if (stage === "done") return <p className="self-start pl-1 text-lc-meta text-lc-tx2">신고가 접수됐어요. 확인 후 조치할게요.</p>;
   if (stage === "idle") {
     return (
       <button
         type="button"
         onClick={() => setStage("form")}
-        className="-mt-1 inline-flex min-h-8 items-center gap-1 self-start rounded-full px-1.5 text-[12.5px] text-lobby-tx2 opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+        className={`-mb-1.5 -mt-2.5 inline-flex min-h-lc-tap items-center gap-1 self-start rounded-full px-2 text-lc-meta text-lc-tx2 opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 ${FOCUS}`}
         aria-label="이 답변 신고하기"
       >
         <Flag size={11} aria-hidden="true" />신고
@@ -68,23 +74,23 @@ function ReportControl({ message, onReport }) {
     try { await onReport(message, reason); setStage("done"); } catch { setStage("error"); }
   };
   return (
-    <div className="max-w-[88%] self-start rounded-xl border border-white/[0.09] bg-lobby-bg/60 p-2.5 text-[12.5px] text-lobby-tx1">
+    <div className="max-w-[88%] self-start rounded-lc-1 border border-lc-line bg-lc-ink/50 p-3 text-lc-meta text-lc-tx1">
       <p>이 답변을 운영팀에 신고할까요?</p>
       <input
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         maxLength={300}
         placeholder="이유(선택)"
-        className="mt-1.5 w-full rounded-lg border border-white/[0.12] bg-white/[0.03] px-2.5 py-1.5 text-[12.5px] text-lobby-tx0 outline-none placeholder:text-lobby-tx2 focus:border-lobby-accent/50"
+        className="mt-2 min-h-11 w-full rounded-lc-1 border border-lc-line-strong bg-lc-glass px-3 text-lc-ui text-lc-tx0 outline-none transition-colors placeholder:text-lc-tx2 focus:border-lc-accent"
       />
-      {stage === "error" && <p className="mt-1 text-rose-300">신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {stage === "error" && <p className="mt-1.5 text-lc-danger">신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
       <div className="mt-2 flex gap-1.5">
-        <button type="button" onClick={submit} disabled={stage === "sending"} className="min-h-8 rounded-full bg-white/10 px-3 font-medium text-lobby-tx0 hover:bg-white/15 disabled:opacity-50">
+        <Button onClick={submit} disabled={stage === "sending"}>
           {stage === "sending" ? "보내는 중…" : "신고하기"}
-        </button>
-        <button type="button" onClick={() => { setStage("idle"); setReason(""); }} className="min-h-8 rounded-full px-3 text-lobby-tx1 hover:text-lobby-tx0">
+        </Button>
+        <Button variant="ghost" onClick={() => { setStage("idle"); setReason(""); }}>
           취소
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -142,27 +148,30 @@ function PanelBody({
             disabled={streaming}
             title="새 대화"
             aria-label="새 대화 시작"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] bg-lobby-bg/60 text-lobby-tx1 backdrop-blur-md transition-colors hover:text-white disabled:opacity-40"
+            className={BANNER_BTN}
           >
-            <RotateCcw size={15} />
+            <RotateCcw size={16} />
           </button>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.14] bg-lobby-bg/60 text-lobby-tx1 backdrop-blur-md transition-colors hover:text-white"
+            className={BANNER_BTN}
           >
-            <X size={16} />
+            <X size={17} />
           </button>
         </div>
-        <div className="absolute bottom-2.5 left-4 right-3 z-[2] flex items-end justify-between gap-2.5">
+        <div className="absolute bottom-3 left-4 right-3 z-[2] flex items-end justify-between gap-2.5">
           <div className="min-w-0">
-            <h2 id="helper-panel-title" className="text-[17px] font-bold tracking-tight text-lobby-tx0">{HELPER_NAME}</h2>
-            <p className="truncate text-xs text-lobby-tx1">{HELPER_ROLE_LINE}</p>
+            <h2 id="helper-panel-title" className="flex items-center gap-2 text-lc-card tracking-tight text-lc-tx0">
+              <span className="h-[17px] w-1 flex-none rounded-full bg-lc-accent" aria-hidden="true" />
+              {HELPER_NAME}
+            </h2>
+            <p className="truncate text-lc-meta text-lc-tx1">{HELPER_ROLE_LINE}</p>
           </div>
           {quota && (
-            <span className="flex-none whitespace-nowrap rounded-full border border-white/[0.12] bg-lobby-bg/70 px-[9px] py-[3px] text-xs text-lobby-tx1" title={`하루 ${quota.limit}번까지, 매일 0시에 다시 채워져요`}>
-              오늘 <b className={left <= 3 ? "text-orange-400" : "text-lobby-tx0"}>{left}</b>/{quota.limit}
+            <span className="flex-none whitespace-nowrap rounded-full border border-lc-line bg-lc-ink/60 px-2.5 py-1 text-lc-meta text-lc-tx1 backdrop-blur-sm" title={`하루 ${quota.limit}번까지, 매일 0시에 다시 채워져요`}>
+              오늘 <b className={left <= 3 ? "text-lc-warn" : "text-lc-tx0"}>{left}</b>/{quota.limit}
             </span>
           )}
         </div>
@@ -189,28 +198,28 @@ function PanelBody({
               {blocks.map((b, i) => <HelperBlock key={`${m.key}-b${i}`} block={b} onAction={onAction} />)}
               {m.pending && (empty || statusText) && <Typing text={statusText || COPY.thinking} />}
               {m.status === "QUOTA" && quota && (
-                <p className="self-center px-2 text-[12.5px] text-lobby-tx2">— {COPY.limitSys(quota.limit)} —</p>
+                <p className="self-center px-2 text-lc-meta text-lc-tx2">— {COPY.limitSys(quota.limit)} —</p>
               )}
               {!m.pending && m.id && m.status === "OK" && <ReportControl message={m} onReport={onReport} />}
             </div>
           );
         })}
 
-        {notice && <p className="self-center px-2 text-center text-[12.5px] text-lobby-tx1" role="status">{notice}</p>}
+        {notice && <p className="self-center px-2 text-center text-lc-meta text-lc-tx1" role="status">{notice}</p>}
       </div>
 
       {/* ── 일일 제한(S8) — 여전히 되는 것을 같이 알린다 ── */}
       {locked && (
-        <div className="mx-3 mb-2.5 flex-none rounded-2xl border border-white/[0.12] bg-lobby-bg/55 px-3.5 py-3 text-[13px]">
-          <p className="font-semibold text-lobby-tx0">{COPY.limitTitle}</p>
-          <p className="mt-0.5 text-[12.5px] text-lobby-tx1">{COPY.limitBody}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <button type="button" onClick={onBrowse} className="inline-flex min-h-9 items-center rounded-full border border-white/[0.16] bg-white/[0.04] px-3 text-[12.5px] font-medium text-lobby-tx0 hover:bg-white/[0.08]">
+        <div className="mx-3 mb-2.5 flex-none rounded-lc-2 border border-lc-line bg-lc-ink/50 px-3.5 py-3 text-lc-ui">
+          <p className="font-bold text-lc-tx0">{COPY.limitTitle}</p>
+          <p className="mt-0.5 text-lc-meta text-lc-tx1">{COPY.limitBody}</p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <Button onClick={onBrowse}>
               캐릭터 둘러보기
-            </button>
-            <button type="button" onClick={onOpenSupport} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-white/[0.16] bg-white/[0.04] px-3 text-[12.5px] font-medium text-lobby-tx0 hover:bg-white/[0.08]">
-              <LifeBuoy size={13} aria-hidden="true" />도움말·문의 열기
-            </button>
+            </Button>
+            <Button onClick={onOpenSupport} icon={LifeBuoy}>
+              도움말·문의 열기
+            </Button>
           </div>
         </div>
       )}
@@ -218,7 +227,7 @@ function PanelBody({
       {!inputOff && !streaming && <QuickReplyBar items={chips} onPick={pick} />}
 
       {/* ── 입력 ── */}
-      <form onSubmit={submit} className={`flex flex-none items-center gap-2 border-t border-white/[0.07] px-3 pt-2.5 ${mobile ? "pb-3" : "pb-2"}`}>
+      <form onSubmit={submit} className={`flex flex-none items-center gap-2 border-t border-lc-line px-3 pt-2.5 ${mobile ? "pb-3" : "pb-2"}`}>
         <label htmlFor="helper-input" className="sr-only">{`${HELPER_NAME}에게 보낼 말`}</label>
         <input
           id="helper-input"
@@ -231,24 +240,25 @@ function PanelBody({
           placeholder={placeholder}
           autoComplete="off"
           enterKeyHint="send"
-          className={`min-h-11 min-w-0 flex-1 rounded-[22px] border px-4 text-sm text-lobby-tx0 outline-none placeholder:text-lobby-tx2 focus:border-lobby-accent/50 ${
-            inputOff ? "border-dashed border-white/[0.16] bg-white/[0.02]" : "border-white/[0.16] bg-lobby-bg/60"
+          className={`min-h-12 min-w-0 flex-1 rounded-lc-2 border px-4 text-lc-ui text-lc-tx0 outline-none transition-colors placeholder:text-lc-tx2 focus:border-lc-accent ${
+            inputOff ? "border-dashed border-lc-line bg-transparent" : "border-lc-line-strong bg-lc-glass"
           }`}
         />
         <button
           type="submit"
           disabled={inputOff || streaming || !draft.trim()}
           aria-label="보내기"
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-[#252237] transition-opacity disabled:opacity-40"
-          style={{ background: inputOff ? "rgba(255,255,255,.08)" : "linear-gradient(115deg,#d8c9fb,#b9d9e9)" }}
+          className={`grid h-11 w-11 flex-none place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS} ${
+            inputOff ? "bg-white/[0.08] text-lc-tx2" : "bg-lc-accent text-lc-accent-ink enabled:hover:bg-white"
+          }`}
         >
           <ArrowUp size={18} strokeWidth={2.4} />
         </button>
       </form>
       {draft.length > HELPER_INPUT_MAX - 40 && !inputOff && (
-        <p className="-mt-1 flex-none px-4 text-right text-xs text-lobby-tx2" aria-live="polite">{draft.length}/{HELPER_INPUT_MAX}</p>
+        <p className="-mt-1 flex-none px-4 text-right text-lc-meta text-lc-tx2" aria-live="polite">{draft.length}/{HELPER_INPUT_MAX}</p>
       )}
-      {!inputOff && <p className="flex-none px-3.5 pb-2 text-center text-[11.5px] text-lobby-tx2">{COPY.disclaimer}</p>}
+      {!inputOff && <p className="flex-none px-3.5 pb-2 text-center text-lc-meta text-lc-tx2">{COPY.disclaimer}</p>}
 
       {/* 스크린리더 — 진행 상태와 완성된 답만 읽는다(스트리밍 조각마다 읽지 않게) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">{statusText}</div>
@@ -301,11 +311,11 @@ export default function HelperPanel({ open, mobile, onClose, ...rest }) {
           role="dialog"
           aria-modal="false"
           aria-labelledby="helper-panel-title"
-          className="fixed bottom-6 right-6 z-[45] flex h-[min(700px,calc(100dvh-78px-48px))] w-[400px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-3xl outline-none border border-white/[0.14] bg-lobby-surface shadow-[0_24px_70px_rgba(4,8,20,.6)]"
+          className="fixed bottom-6 right-6 z-[45] flex h-[min(700px,calc(100dvh-78px-48px))] w-[400px] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-lc-3 outline-none border border-lc-line-strong bg-gradient-to-b from-lc-sheet-top to-lc-sheet-bottom shadow-lc-modal"
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
-          transition={{ duration: reduceMotion ? 0.1 : 0.22 }}
+          transition={reduceMotion ? TRANSITION.press : TRANSITION.quick}
           style={{ transformOrigin: "bottom right" }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && !e.defaultPrevented) { e.stopPropagation(); onClose(); }

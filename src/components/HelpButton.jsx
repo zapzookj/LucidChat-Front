@@ -35,7 +35,9 @@ export default function HelpButton({ className = "", iconSize = 14, onAskHelper 
   }, [poll]);
 
   const base =
-    "relative w-8 h-8 flex items-center justify-center rounded-full bg-black/20 backdrop-blur-md border border-white/10 text-white/50 hover:text-white hover:bg-black/40 transition-colors duration-200";
+    // [로비 개편 R3] 상단바 옆 설정 버튼과 같은 면·크기(44px) — lc-* 토큰
+    "relative grid h-11 w-11 flex-none place-items-center rounded-full border border-lc-line-strong bg-lc-surface2 text-lc-tx1 transition-colors duration-150 hover:bg-lc-surface hover:text-lc-tx0 " +
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-accent";
 
   return (
     <>
@@ -47,7 +49,7 @@ export default function HelpButton({ className = "", iconSize = 14, onAskHelper 
       >
         <LifeBuoy size={iconSize} />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full border border-lc-ink bg-lc-danger text-lc-ink text-[12px] font-bold leading-none tabular-nums">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

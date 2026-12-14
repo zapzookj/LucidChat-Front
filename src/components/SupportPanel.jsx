@@ -10,6 +10,14 @@ import {
   fetchFaq, createTicket, fetchMyTickets, fetchTicket, replyTicket,
   fetchNotifications, markAllNotificationsRead,
 } from "../api/SupportApi";
+import { TRANSITION } from "../design/motion";
+
+// [로비 개편 R3] 새 로비 말씨 — 먹색 면·가는 테두리·강조색 하나·단색 주 버튼 (lc-* 토큰, 정본 aichat docs/71)
+const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-accent";
+const FIELD = "w-full rounded-lc-1 border border-lc-line bg-lc-ink/40 text-lc-ui text-lc-tx0 placeholder:text-lc-tx2 outline-none focus:border-lc-accent transition-colors";
+const CARD = "rounded-lc-1 border border-lc-line bg-lc-surface/50";
+const LABEL = "mb-2 block text-lc-meta font-bold text-lc-tx1";
+const MUTED = "py-10 text-center text-lc-ui text-lc-tx2";
 
 /**
  * 도움말 / 문의 통합 창구 (Phase 6).
@@ -32,15 +40,15 @@ const INQUIRY_TYPES = [
 ];
 
 const TICKET_STATUS = {
-  OPEN: { label: "접수", cls: "bg-amber-500/15 text-amber-300" },
-  IN_PROGRESS: { label: "처리 중", cls: "bg-sky-500/15 text-sky-300" },
+  OPEN: { label: "접수", cls: "bg-lc-warn/15 text-lc-warn" },
+  IN_PROGRESS: { label: "처리 중", cls: "bg-lc-teal/15 text-lc-teal" },
   RESOLVED: { label: "완료", cls: "bg-emerald-500/15 text-emerald-300" },
 };
 const TICKET_TYPE = { INQUIRY: "문의", FEEDBACK: "피드백", BUG: "버그" };
 
 const StatusChip = ({ status }) => {
-  const s = TICKET_STATUS[status] || { label: status, cls: "bg-white/5 text-white/50" };
-  return <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${s.cls}`}>{s.label}</span>;
+  const s = TICKET_STATUS[status] || { label: status, cls: "bg-white/5 text-lc-tx1" };
+  return <span className={`flex-none whitespace-nowrap px-2 py-0.5 rounded-full text-[12px] font-semibold ${s.cls}`}>{s.label}</span>;
 };
 
 // ─────────────────────────────────────────────
@@ -79,46 +87,46 @@ function QnaTab({ onAskHelper }) {
       {onAskHelper && (
         <button
           onClick={onAskHelper}
-          className="w-full mb-3 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border border-purple-400/20 bg-purple-500/[0.06] hover:bg-purple-500/[0.12] text-left transition-colors"
+          className={`w-full mb-3 min-h-lc-tap flex items-center justify-between gap-2 px-4 py-2.5 rounded-lc-1 border border-lc-line-strong bg-lc-surface/60 hover:bg-lc-surface2 text-left transition-colors ${FOCUS}`}
         >
-          <span className="text-[13px] text-white/60">찾는 답이 없나요?</span>
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-purple-200">
-            <Sparkles size={13} aria-hidden="true" />노아에게 물어보기
+          <span className="text-lc-ui text-lc-tx1">찾는 답이 없나요?</span>
+          <span className="flex items-center gap-1.5 text-lc-chip text-lc-accent">
+            <Sparkles size={14} aria-hidden="true" />노아에게 물어보기
           </span>
         </button>
       )}
       <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" size={15} />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lc-tx2" size={16} />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="궁금한 점을 검색하세요"
-          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-white/30 outline-none focus:border-purple-400/40 transition-colors"
+          className={`${FIELD} min-h-lc-tap pl-10 pr-3 py-2.5`}
         />
       </div>
 
       {loading ? (
-        <div className="text-center text-white/30 text-sm py-10">불러오는 중…</div>
+        <div className={MUTED}>불러오는 중…</div>
       ) : grouped.length === 0 ? (
-        <div className="text-center text-white/30 text-sm py-10">검색 결과가 없습니다.</div>
+        <div className={MUTED}>검색 결과가 없습니다.</div>
       ) : (
         <div className="space-y-5">
           {grouped.map(([category, items]) => (
             <div key={category}>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-purple-300/60 mb-2">{category}</div>
+              <div className="mb-2 text-lc-meta font-bold tracking-wide text-lc-tx2">{category}</div>
               <div className="space-y-1.5">
                 {items.map((f) => {
                   const isOpen = openId === f.id;
                   return (
-                    <div key={f.id} className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden">
+                    <div key={f.id} className={`${CARD} overflow-hidden`}>
                       <button
                         onClick={() => { sfx.click(); setOpenId(isOpen ? null : f.id); }}
-                        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-white/[0.03] transition-colors"
+                        className="w-full min-h-lc-tap flex items-center justify-between gap-3 px-4 py-3 text-left rounded-lc-1 hover:bg-white/[0.03] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lc-accent"
                       >
-                        <span className="text-sm text-white/90">{f.question}</span>
+                        <span className="text-lc-ui text-lc-tx0">{f.question}</span>
                         <ChevronDown
                           size={16}
-                          className={`text-white/30 flex-shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                          className={`text-lc-tx2 flex-shrink-0 transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
                         />
                       </button>
                       <AnimatePresence initial={false}>
@@ -127,9 +135,9 @@ function QnaTab({ onAskHelper }) {
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: "auto", opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2 }}
+                            transition={TRANSITION.quick}
                           >
-                            <div className="px-4 pb-4 pt-0.5 text-sm text-white/55 leading-relaxed whitespace-pre-wrap">
+                            <div className="px-4 pb-4 pt-0.5 text-lc-ui text-lc-tx1 leading-relaxed whitespace-pre-wrap">
                               {f.answer}
                             </div>
                           </motion.div>
@@ -180,7 +188,7 @@ function InquiryTab({ onSubmitted, draft = null }) {
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-[11px] uppercase tracking-widest text-white/40 mb-2 block">유형</label>
+        <label className={LABEL}>유형</label>
         <div className="flex gap-2">
           {INQUIRY_TYPES.map((t) => {
             const Icon = t.icon;
@@ -189,13 +197,13 @@ function InquiryTab({ onSubmitted, draft = null }) {
               <button
                 key={t.key}
                 onClick={() => { sfx.click(); setType(t.key); }}
-                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+                className={`flex-1 min-h-lc-tap flex items-center justify-center gap-1.5 px-1 rounded-lc-1 border text-lc-ui font-bold transition-colors ${FOCUS} ${
                   active
-                    ? "border-purple-400/50 bg-purple-500/10 text-white"
-                    : "border-white/10 bg-white/[0.02] text-white/45 hover:text-white/70"
+                    ? "border-transparent bg-lc-accent text-lc-accent-ink"
+                    : "border-lc-line bg-transparent text-lc-tx1 hover:text-lc-tx0 hover:bg-lc-surface/60"
                 }`}
               >
-                <Icon size={15} /> {t.label}
+                <Icon size={15} className="flex-none" /> {t.label}
               </button>
             );
           })}
@@ -203,21 +211,21 @@ function InquiryTab({ onSubmitted, draft = null }) {
       </div>
 
       <div>
-        <label className="text-[11px] uppercase tracking-widest text-white/40 mb-2 block">제목</label>
+        <label className={LABEL}>제목</label>
         <input
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           maxLength={200}
           placeholder="한 줄로 요약해주세요"
-          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-white/30 outline-none focus:border-purple-400/40 transition-colors"
+          className={`${FIELD} min-h-lc-tap px-3.5 py-2.5`}
         />
       </div>
 
       <div>
-        <label className="text-[11px] uppercase tracking-widest text-white/40 mb-2 block">내용</label>
+        <label className={LABEL}>내용</label>
         {draft?.body && (
-          <span className="inline-flex items-center gap-1 mb-2 px-1.5 py-px rounded-md border border-violet-300/35 text-[11px] text-violet-300">
-            <Sparkles size={11} aria-hidden="true" />노아가 적어 둔 초안 — 고쳐서 보내세요
+          <span className="inline-flex items-center gap-1 mb-2 px-2 py-0.5 rounded-md border border-lc-accent/40 text-[12px] text-lc-accent">
+            <Sparkles size={12} aria-hidden="true" />노아가 적어 둔 초안 — 고쳐서 보내세요
           </span>
         )}
         <textarea
@@ -225,24 +233,24 @@ function InquiryTab({ onSubmitted, draft = null }) {
           onChange={(e) => setBody(e.target.value)}
           rows={6}
           placeholder="자세한 내용을 알려주시면 더 빠르게 도와드릴 수 있어요."
-          className="w-full px-3.5 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-white/30 outline-none focus:border-purple-400/40 transition-colors resize-none"
+          className={`${FIELD} px-3.5 py-3 resize-none`}
         />
         {draft?.hint && (
-          <p className="mt-1.5 text-[12px] text-white/40">결제 일시·주문번호를 적어 주시면 더 빨리 확인할 수 있어요.</p>
+          <p className="mt-1.5 text-lc-meta text-lc-tx2">결제 일시·주문번호를 적어 주시면 더 빨리 확인할 수 있어요.</p>
         )}
       </div>
 
-      {error && <div className="text-sm text-rose-400">{error}</div>}
+      {error && <div className="text-lc-ui text-lc-danger">{error}</div>}
 
-      <p className="text-[11px] text-white/25 leading-relaxed">
+      <p className="text-lc-meta text-lc-tx2 leading-relaxed">
         원활한 응대를 위해 계정 정보(에너지·구독·인증 상태)가 함께 전달됩니다.
-        답변은 <span className="text-white/40">내 문의</span> 탭과 알림으로 확인할 수 있어요.
+        답변은 <span className="text-lc-tx1">내 문의</span> 탭과 알림으로 확인할 수 있어요.
       </p>
 
       <button
         onClick={submit}
         disabled={busy || !subject.trim() || !body.trim()}
-        className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all"
+        className={`w-full min-h-lc-tap py-3 rounded-lc-1 bg-lc-accent text-lc-accent-ink font-bold text-lc-ui transition-colors enabled:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS}`}
       >
         {busy ? "제출 중…" : "문의 보내기"}
       </button>
@@ -287,18 +295,18 @@ function MineTab() {
       <div>
         <button
           onClick={() => { sfx.click(); setSelected(null); loadList(); }}
-          className="flex items-center gap-1.5 text-sm text-white/50 hover:text-white mb-4"
+          className={`-ml-1.5 mb-2 min-h-lc-tap inline-flex items-center gap-1.5 rounded-lc-1 px-1.5 text-lc-ui text-lc-tx1 hover:text-lc-tx0 transition-colors ${FOCUS}`}
         >
           <ChevronLeft size={16} /> 목록
         </button>
 
-        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 mb-3">
+        <div className={`${CARD} p-4 mb-3`}>
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-[11px] px-2 py-0.5 rounded bg-white/5 text-white/50">{TICKET_TYPE[selected.type] || selected.type}</span>
+            <span className="text-[12px] px-2 py-0.5 rounded bg-white/5 text-lc-tx1">{TICKET_TYPE[selected.type] || selected.type}</span>
             <StatusChip status={selected.status} />
           </div>
-          <h4 className="text-white font-semibold mb-2">{selected.subject}</h4>
-          <p className="text-sm text-white/55 whitespace-pre-wrap">{selected.body}</p>
+          <h4 className="text-lc-name text-lc-tx0 mb-2">{selected.subject}</h4>
+          <p className="text-lc-ui text-lc-tx1 whitespace-pre-wrap">{selected.body}</p>
         </div>
 
         {/* 스레드 */}
@@ -306,16 +314,16 @@ function MineTab() {
           {selected.replies?.map((r) => (
             <div
               key={r.id}
-              className={`rounded-xl border p-3 ${
+              className={`rounded-lc-1 border p-3 ${
                 r.authorType === "ADMIN"
-                  ? "border-purple-400/20 bg-purple-500/[0.07] ml-5"
-                  : "border-white/10 bg-white/[0.02] mr-5"
+                  ? "border-lc-accent/30 bg-lc-accent/[0.07] ml-5"
+                  : "border-lc-line bg-lc-surface/40 mr-5"
               }`}
             >
-              <div className="text-[11px] text-white/35 mb-1">
+              <div className="text-lc-meta text-lc-tx2 mb-1">
                 {r.authorType === "ADMIN" ? "운영팀" : "나"} · {r.createdAt?.replace("T", " ").slice(5, 16)}
               </div>
-              <p className="text-sm text-white/80 whitespace-pre-wrap">{r.body}</p>
+              <p className="text-lc-ui text-lc-tx0 whitespace-pre-wrap">{r.body}</p>
             </div>
           ))}
         </div>
@@ -327,12 +335,12 @@ function MineTab() {
               onChange={(e) => setReply(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendReply()}
               placeholder="답변에 이어서 문의하기"
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-white/30 outline-none focus:border-purple-400/40"
+              className={`${FIELD} flex-1 min-w-0 min-h-lc-tap px-3.5 py-2.5`}
             />
             <button
               onClick={sendReply}
               disabled={busy || !reply.trim()}
-              className="px-4 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white transition-colors"
+              className={`min-w-lc-tap min-h-lc-tap grid place-items-center px-4 rounded-lc-1 bg-lc-accent text-lc-accent-ink enabled:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${FOCUS}`}
             >
               <Send size={16} />
             </button>
@@ -346,11 +354,13 @@ function MineTab() {
   return (
     <div>
       {tickets === null ? (
-        <div className="text-center text-white/30 text-sm py-10">불러오는 중…</div>
+        <div className={MUTED}>불러오는 중…</div>
       ) : tickets.length === 0 ? (
         <div className="flex flex-col items-center text-center py-12">
-          <Inbox size={32} className="text-white/20 mb-3" />
-          <p className="text-white/40 text-sm">아직 문의 내역이 없어요.</p>
+          <span className="mb-3 grid h-14 w-14 place-items-center rounded-lc-2 border border-lc-line bg-lc-surface2/70 text-lc-tx2" aria-hidden="true">
+            <Inbox size={26} strokeWidth={1.7} />
+          </span>
+          <p className="text-lc-ui text-lc-tx1">아직 문의 내역이 없어요.</p>
         </div>
       ) : (
         <div className="space-y-1.5">
@@ -358,13 +368,13 @@ function MineTab() {
             <button
               key={t.id}
               onClick={() => openTicket(t.id)}
-              className="w-full text-left rounded-xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.04] px-4 py-3 transition-colors"
+              className={`w-full text-left ${CARD} hover:bg-lc-surface2/70 px-4 py-3 transition-colors ${FOCUS}`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-sm text-white/85 truncate">{t.subject}</span>
+                <span className="text-lc-ui text-lc-tx0 truncate">{t.subject}</span>
                 <StatusChip status={t.status} />
               </div>
-              <div className="text-[11px] text-white/35">
+              <div className="text-lc-meta text-lc-tx2">
                 {TICKET_TYPE[t.type] || t.type} · {t.updatedAt?.replace("T", " ").slice(0, 16)}
               </div>
             </button>
@@ -406,13 +416,15 @@ function NotificationsTab({ onClose, onGoTickets, onSeen }) {
   };
 
   if (items === null) {
-    return <div className="text-center text-white/30 text-sm py-10">불러오는 중…</div>;
+    return <div className={MUTED}>불러오는 중…</div>;
   }
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center text-center py-12">
-        <Bell size={32} className="text-white/20 mb-3" />
-        <p className="text-white/40 text-sm">새로운 알림이 없어요.</p>
+        <span className="mb-3 grid h-14 w-14 place-items-center rounded-lc-2 border border-lc-line bg-lc-surface2/70 text-lc-tx2" aria-hidden="true">
+          <Bell size={26} strokeWidth={1.7} />
+        </span>
+        <p className="text-lc-ui text-lc-tx1">새로운 알림이 없어요.</p>
       </div>
     );
   }
@@ -424,18 +436,18 @@ function NotificationsTab({ onClose, onGoTickets, onSeen }) {
           <button
             key={n.id}
             onClick={() => handleClick(n)}
-            className={`w-full text-left rounded-xl border px-4 py-3 transition-colors ${
-              n.read ? "border-white/10 bg-white/[0.02]" : "border-purple-400/25 bg-purple-500/[0.06]"
-            } ${clickable ? "hover:bg-white/[0.05] cursor-pointer" : "cursor-default"}`}
+            className={`w-full text-left rounded-lc-1 border px-4 py-3 transition-colors ${FOCUS} ${
+              n.read ? "border-lc-line bg-lc-surface/40" : "border-lc-accent/30 bg-lc-accent/[0.06]"
+            } ${clickable ? "hover:bg-lc-surface2/70 cursor-pointer" : "cursor-default"}`}
           >
             <div className="flex items-center gap-2 mb-1">
-              {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 flex-shrink-0" />}
-              <span className="text-sm text-white/90 font-medium truncate">{n.title}</span>
+              {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-lc-danger flex-shrink-0" />}
+              <span className="text-lc-ui text-lc-tx0 font-semibold truncate">{n.title}</span>
             </div>
             {n.body && (
-              <p className="text-[13px] text-white/55 leading-relaxed whitespace-pre-wrap">{n.body}</p>
+              <p className="text-lc-ui text-lc-tx1 leading-relaxed whitespace-pre-wrap">{n.body}</p>
             )}
-            <div className="text-[11px] text-white/30 mt-1">
+            <div className="text-lc-meta text-lc-tx2 mt-1">
               {n.createdAt?.replace("T", " ").slice(0, 16)}
             </div>
           </button>
@@ -486,41 +498,37 @@ export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna"
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        <motion.div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+        <motion.div className="absolute inset-0 bg-lc-veil backdrop-blur-sm" onClick={onClose} />
 
         <motion.div
-          className="relative z-10 w-[95vw] max-w-xl max-h-[88vh] overflow-hidden rounded-3xl border border-white/10 flex flex-col"
-          style={{
-            background: "linear-gradient(160deg, rgba(15,10,35,0.98) 0%, rgba(30,15,55,0.97) 50%, rgba(20,10,40,0.98) 100%)",
-            boxShadow: "0 40px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
-          }}
+          className="relative z-10 w-[95vw] max-w-xl max-h-[88vh] overflow-hidden rounded-lc-3 border border-lc-line-strong bg-gradient-to-b from-lc-sheet-top to-lc-sheet-bottom shadow-lc-modal flex flex-col"
           initial={{ scale: 0.92, y: 30, opacity: 0 }}
           animate={{ scale: 1, y: 0, opacity: 1 }}
           exit={{ scale: 0.92, y: 30, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 260, damping: 24 }}
+          transition={TRANSITION.sheetOpen}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 pt-5 pb-3">
+          <div className="flex items-center justify-between px-5 pt-5 pb-3 sm:px-6">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
-                <LifeBuoy size={18} className="text-white" />
+              <div className="w-10 h-10 rounded-lc-1 border border-lc-line bg-lc-surface2 flex items-center justify-center text-lc-accent">
+                <LifeBuoy size={19} />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white tracking-wide">도움말 · 문의</h2>
-                <p className="text-[11px] text-white/30 tracking-widest uppercase">Help &amp; Support</p>
+                <h2 className="text-lc-title text-lc-tx0 tracking-tight">도움말 · 문의</h2>
+                <p className="text-lc-meta text-lc-tx2 tracking-[0.12em] uppercase">Help &amp; Support</p>
               </div>
             </div>
             <button
               onClick={() => { sfx.click(); onClose?.(); }}
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition"
+              className={`w-11 h-11 flex-none grid place-items-center rounded-full border border-lc-line-strong bg-lc-surface text-lc-tx0 hover:bg-lc-surface2 transition-colors ${FOCUS}`}
             >
-              <X size={16} />
+              <X size={18} />
             </button>
           </div>
 
           {/* Tabs */}
-          <div className="px-6 mb-4">
-            <div className="flex gap-1 bg-white/[0.03] rounded-xl p-1 border border-white/5">
+          <div className="px-5 mb-4 sm:px-6">
+            <div className="flex gap-1 bg-lc-ink/40 rounded-lc-1 p-1 border border-lc-line">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.key;
@@ -528,19 +536,19 @@ export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna"
                   <button
                     key={tab.key}
                     onClick={() => { sfx.click(); setActiveTab(tab.key); }}
-                    className={`relative flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                      isActive ? "text-white" : "text-white/40 hover:text-white/60"
+                    className={`relative flex-1 min-w-0 min-h-lc-tap flex items-center justify-center gap-1.5 px-1 rounded-[9px] text-lc-chip transition-colors ${FOCUS} ${
+                      isActive ? "text-lc-tx0" : "text-lc-tx1 hover:text-lc-tx0"
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="support-tab-bg"
-                        className="absolute inset-0 bg-white/10 rounded-lg border border-white/10"
+                        className="absolute inset-0 bg-lc-surface2 rounded-[9px] border border-lc-line-strong"
                         transition={{ type: "spring", stiffness: 400, damping: 30 }}
                       />
                     )}
-                    <span className="relative flex items-center gap-2">
-                      <Icon size={15} />
+                    <span className="relative flex items-center gap-1.5 whitespace-nowrap">
+                      <Icon size={15} className="hidden flex-none sm:block" />
                       {tab.label}
                     </span>
                   </button>
@@ -550,7 +558,7 @@ export default function SupportPanel({ open, onClose, onSeen, initialTab = "qna"
           </div>
 
           {/* Content */}
-          <div className="px-6 pb-6 overflow-y-auto custom-scrollbar">
+          <div className="px-5 pb-6 overflow-y-auto custom-scrollbar sm:px-6">
             {activeTab === "notify" && (
               <NotificationsTab
                 onClose={onClose}

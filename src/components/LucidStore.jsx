@@ -7,6 +7,8 @@ import {
 import api from "../api/axios";
 import { sfx } from "../utils/sfx";
 import { portOneBlockReason } from "../utils/portone";   // [C-2.j] 결제 초기화 게이트
+import { Button, IconButton } from "../design/ui";
+import { SPRING, STAGGER, TRANSITION } from "../design/motion";
 
 /**
  * Lucid Store — 루시드 부띠끄
@@ -101,36 +103,16 @@ const normalizeTab = (t) => {
 
 const formatPrice = (n) => n.toLocaleString("ko-KR") + "원";
 
-/* ── Elegant shimmer border for BEST card ── */
-const PremiumCard = ({ children, className = "" }) => (
-  <div className={`relative group/premium ${className}`}>
-    {/* Ambient glow — soft breathing aura */}
-    <motion.div
-      className="absolute -inset-[1px] rounded-2xl opacity-60 pointer-events-none"
-      style={{
-        background: "linear-gradient(135deg, rgba(168,85,247,0.4), rgba(236,72,153,0.3), rgba(168,85,247,0.4))",
-        filter: "blur(12px)",
-      }}
-      animate={{ opacity: [0.35, 0.6, 0.35] }}
-      transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-    />
-    {/* Border layer */}
-    <div
-      className="absolute inset-0 rounded-2xl pointer-events-none"
-      style={{
-        background: "linear-gradient(135deg, rgba(168,85,247,0.5), rgba(236,72,153,0.4), rgba(245,158,11,0.3), rgba(168,85,247,0.5))",
-        padding: "1px",
-        WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-        WebkitMaskComposite: "xor",
-        maskComposite: "exclude",
-      }}
-    />
-    {/* Content */}
-    <div className="relative rounded-2xl overflow-hidden bg-slate-900/95">
-      {children}
-    </div>
-  </div>
-);
+/* ── [로비 개편 R3] 공용 톤 — 표현만. 상품·가격·결제 흐름은 위 상수와 아래 핸들러 그대로다. ── */
+// 카드 전체가 하나의 구매 버튼이다(종전 구조 유지). 강조(가장 알뜰한 상품·상위 구독)는 색을 바꾸지 않고 라벤더 테두리 하나로만.
+const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-accent";
+const CARD_MOTION =
+  "transition-[transform,border-color,background-color] duration-[var(--lc-dur-quick)] ease-[var(--lc-ease-out)] motion-reduce:transition-none";
+const CARD_BASE = `relative w-full text-left rounded-lc-2 border hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${CARD_MOTION} ${FOCUS}`;
+const CARD_PLAIN = "border-lc-line bg-lc-ink/40 hover:border-lc-line-strong hover:bg-lc-surface/60";
+const CARD_EMPHASIS = "border-lc-accent bg-lc-surface hover:bg-lc-surface2";
+const ICON_TILE = "w-10 h-10 flex-none rounded-lc-1 border border-lc-line bg-lc-surface2 flex items-center justify-center";
+const PRICE = "text-lc-h2 text-lc-tx0 tabular-nums";
 
 const LucidStore = ({
   isOpen,
@@ -310,59 +292,50 @@ const LucidStore = ({
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[200] flex items-center justify-center"
+        className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center sm:px-6"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: TRANSITION.quick }}
       >
         {/* Backdrop */}
         <motion.div
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          className="absolute inset-0 bg-lc-veil backdrop-blur-sm"
           onClick={onClose}
         />
 
-        {/* Modal */}
+        {/* Modal — 모바일(<640px)은 아래에서 올라오는 시트, 데스크톱은 가운데 창 */}
         <motion.div
-          className="relative z-10 w-[95vw] max-w-3xl max-h-[90vh] overflow-hidden rounded-3xl border border-white/10"
-          style={{
-            background: "linear-gradient(160deg, rgba(15,10,35,0.98) 0%, rgba(30,15,55,0.97) 50%, rgba(20,10,40,0.98) 100%)",
-            boxShadow: "0 40px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
-          }}
-          initial={{ scale: 0.92, y: 30, opacity: 0 }}
-          animate={{ scale: 1, y: 0, opacity: 1 }}
-          exit={{ scale: 0.92, y: 30, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 260, damping: 24 }}
+          className="relative z-10 flex w-full max-h-[90dvh] flex-col overflow-hidden rounded-t-lc-3 border border-lc-line-strong bg-gradient-to-b from-lc-sheet-top to-lc-sheet-bottom shadow-lc-modal sm:max-w-3xl sm:rounded-lc-3"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 14, transition: TRANSITION.sheetClose }}
+          transition={SPRING.sheet}
         >
           {/* ─── Header ─── */}
-          <div className="relative flex items-center justify-between px-6 pt-5 pb-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
-                <Sparkles size={18} className="text-white" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-white tracking-wide">루시드 부띠끄</h2>
-                <p className="text-[11px] text-white/30 tracking-widest uppercase">Lucid Boutique</p>
-              </div>
-            </div>
+          <div className="relative flex flex-none items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+            <h2 className="flex min-w-0 items-center gap-2 text-lc-h2 tracking-tight text-lc-tx0">
+              <Sparkles size={18} aria-hidden="true" className="flex-none text-lc-accent" />
+              <span className="truncate">루시드 부띠끄</span>
+            </h2>
 
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3.5 py-1.5">
-                <Zap size={14} className="text-amber-400" />
-                <span className="text-sm font-bold text-white">{energy}</span>
-                <span className="text-[10px] text-white/30">에너지</span>
+            <div className="ml-auto flex flex-none items-center gap-2 sm:gap-3">
+              <div className="inline-flex h-10 items-center gap-1.5 rounded-full border border-lc-warn/40 px-3.5 text-lc-warn">
+                <Zap size={15} aria-hidden="true" fill="currentColor" />
+                <span className="text-lc-ui font-extrabold tabular-nums">{energy}</span>
+                <span className="text-lc-meta font-semibold">에너지</span>
               </div>
-              <button
+              <IconButton
+                icon={X}
+                label="닫기"
+                tone="solid"
                 onClick={() => { sfx.click(); onClose?.(); }}
-                className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition"
-              >
-                <X size={16} />
-              </button>
+              />
             </div>
           </div>
 
           {/* ─── Tabs ─── */}
-          <div className="relative px-6 mb-4">
-            <div className="flex gap-1 bg-white/[0.03] rounded-xl p-1 border border-white/5">
+          <div className="relative mt-3 flex-none px-4 sm:mt-4 sm:px-6">
+            <div className="flex gap-1 border-b border-lc-line">
               {/* [안건 8 확정 (b)] 대상 캐릭터 문맥이 없는 진입점(극장 포털 등)에서는 시크릿 탭을 숨긴다.
                   서버가 지급 트래킹용으로 targetCharacterId를 요구하는데 극장에는 '현재 화자' 개념이 없어
                   탭을 열어 두면 구매가 복구 불가 에러로 끝난다(레지스터 E-1.13a). */}
@@ -374,19 +347,19 @@ const LucidStore = ({
                   <button
                     key={tab.key}
                     onClick={() => { sfx.click(); setActiveTab(tab.key); setStatus("idle"); }}
-                    className={`relative flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                      isActive ? "text-white" : "text-white/40 hover:text-white/60"
+                    className={`relative -mb-px flex min-h-lc-tap flex-1 items-center justify-center gap-2 px-2 text-lc-ui font-bold transition-colors sm:flex-none sm:px-4 ${FOCUS} ${
+                      isActive ? "text-lc-tx0" : "text-lc-tx2 hover:text-lc-tx1"
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="store-tab-bg"
-                        className="absolute inset-0 bg-white/10 rounded-lg border border-white/10"
-                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                        className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-lc-accent"
+                        transition={TRANSITION.line}
                       />
                     )}
                     <span className="relative flex items-center gap-2">
-                      <Icon size={15} />
+                      <Icon size={16} aria-hidden="true" />
                       {tab.label}
                     </span>
                   </button>
@@ -395,8 +368,8 @@ const LucidStore = ({
             </div>
           </div>
 
-          {/* ─── Content ─── */}
-          <div className="px-6 pb-6 overflow-y-auto max-h-[calc(90vh-180px)] custom-scrollbar">
+          {/* ─── Content ─── (시트 안에서만 스크롤) */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 custom-scrollbar">
 
             {/* Processing / Success / Error overlays */}
             <AnimatePresence mode="wait">
@@ -408,13 +381,12 @@ const LucidStore = ({
                   exit={{ opacity: 0 }}
                   className="flex flex-col items-center justify-center py-16"
                 >
-                  <motion.div
-                    className="w-12 h-12 border-2 border-purple-400/40 border-t-purple-400 rounded-full"
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                  <div
+                    aria-hidden="true"
+                    className="w-12 h-12 rounded-full border-2 border-lc-accent/30 border-t-lc-accent animate-spin motion-reduce:animate-none"
                   />
-                  <p className="text-white/60 text-sm mt-4">결제를 진행하고 있습니다...</p>
-                  <p className="text-white/30 text-xs mt-1">결제창을 완료해주세요</p>
+                  <p role="status" className="text-lc-ui text-lc-tx0 mt-4">결제를 진행하고 있습니다...</p>
+                  <p className="text-lc-meta text-lc-tx2 mt-1">결제창을 완료해주세요</p>
                 </motion.div>
               )}
 
@@ -432,7 +404,7 @@ const LucidStore = ({
                       <motion.div
                         key={i}
                         className={`absolute w-2 h-2 rounded-full ${
-                          ["bg-purple-400", "bg-pink-400", "bg-amber-400", "bg-cyan-400", "bg-white"][i % 5]
+                          ["bg-lc-accent", "bg-lc-teal", "bg-lc-warn", "bg-lc-tx0"][i % 4]
                         }`}
                         style={{ willChange: "transform, opacity" }}
                         initial={{
@@ -456,24 +428,24 @@ const LucidStore = ({
                   <motion.div
                     initial={{ scale: 0, rotate: -180 }}
                     animate={{ scale: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
-                    className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center mb-5 shadow-2xl shadow-emerald-500/30"
+                    transition={{ ...SPRING.reward, delay: STAGGER.reward }}
+                    className="w-20 h-20 rounded-full border border-lc-teal/40 bg-lc-teal/15 flex items-center justify-center mb-5"
                   >
-                    <CheckCircle size={40} className="text-white" />
+                    <CheckCircle size={40} aria-hidden="true" className="text-lc-teal" />
                   </motion.div>
                   <motion.h3
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.4 }}
-                    className="text-xl font-bold text-white mb-1"
+                    transition={{ ...TRANSITION.line, delay: STAGGER.reward * 2 }}
+                    className="text-lc-h2 text-lc-tx0 mb-1"
                   >
                     결제 완료!
                   </motion.h3>
                   <motion.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: 0.6 }}
-                    className="text-purple-300 text-sm"
+                    transition={{ ...TRANSITION.line, delay: STAGGER.reward * 3 }}
+                    className="text-lc-ui text-lc-tx1"
                   >
                     {successProduct.energy
                       ? `+${successProduct.energy} 에너지가 충전되었습니다`
@@ -490,26 +462,28 @@ const LucidStore = ({
                   exit={{ opacity: 0 }}
                   className="flex flex-col items-center py-8"
                 >
-                  <div className="w-14 h-14 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-3">
-                    <CheckCircle size={28} className="text-amber-400" />
+                  <div className="w-14 h-14 rounded-full border border-lc-warn/40 bg-lc-warn/10 flex items-center justify-center mb-3">
+                    <CheckCircle size={28} aria-hidden="true" className="text-lc-warn" />
                   </div>
-                  <p className="text-amber-300 font-medium mb-1">결제 완료 · 지급 대기</p>
-                  <p className="text-white/50 text-sm text-center">{errorMsg}</p>
-                  <p className="text-white/35 text-xs text-center mt-2">다시 결제하지 마세요 — 결제는 이미 완료됐어요.</p>
-                  <div className="mt-4 flex gap-2">
-                    <button
+                  <p className="text-lc-name text-lc-warn mb-1">결제 완료 · 지급 대기</p>
+                  <p className="text-lc-ui text-lc-tx1 text-center max-w-md">{errorMsg}</p>
+                  <p className="text-lc-meta font-semibold text-lc-tx0 text-center mt-2">다시 결제하지 마세요 — 결제는 이미 완료됐어요.</p>
+                  <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    <Button
+                      variant="primary"
                       onClick={retryDelivery}
                       disabled={retrying}
-                      className="px-6 py-2 rounded-lg bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 text-sm transition disabled:opacity-50"
+                      className="px-6"
                     >
                       {retrying ? "확인 중…" : "지급 다시 시도"}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="secondary"
                       onClick={onClose}
-                      className="px-6 py-2 rounded-lg bg-white/10 text-white/70 hover:bg-white/15 text-sm transition"
+                      className="px-6"
                     >
                       닫기
-                    </button>
+                    </Button>
                   </div>
                 </motion.div>
               )}
@@ -522,17 +496,18 @@ const LucidStore = ({
                   exit={{ opacity: 0 }}
                   className="flex flex-col items-center py-8"
                 >
-                  <div className="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-3">
-                    <X size={28} className="text-red-400" />
+                  <div className="w-14 h-14 rounded-full border border-lc-danger/40 bg-lc-danger/10 flex items-center justify-center mb-3">
+                    <X size={28} aria-hidden="true" className="text-lc-danger" />
                   </div>
-                  <p className="text-red-400 font-medium mb-1">결제 실패</p>
-                  <p className="text-white/50 text-sm text-center">{errorMsg}</p>
-                  <button
+                  <p className="text-lc-name text-lc-danger mb-1">결제 실패</p>
+                  <p className="text-lc-ui text-lc-tx1 text-center max-w-md">{errorMsg}</p>
+                  <Button
+                    variant="secondary"
                     onClick={() => setStatus("idle")}
-                    className="mt-4 px-6 py-2 rounded-lg bg-white/10 text-white/70 hover:bg-white/15 text-sm transition"
+                    className="mt-5 px-6"
                   >
                     돌아가기
-                  </button>
+                  </Button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -543,60 +518,45 @@ const LucidStore = ({
                 key="energy"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-5"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
               >
                 {ENERGY_PRODUCTS.map((p) => {
                   const Icon = p.icon;
-                  const colorMap = {
-                    amber: { border: "border-amber-500/20", hoverBorder: "hover:border-amber-400/50", text: "text-amber-400", bg: "from-amber-900/30 to-amber-900/10", glow: "hover:shadow-amber-500/10" },
-                    pink: { border: "border-pink-500/20", hoverBorder: "hover:border-pink-400/50", text: "text-pink-400", bg: "from-pink-900/30 to-pink-900/10", glow: "hover:shadow-pink-500/10" },
-                    purple: { border: "border-purple-500/20", hoverBorder: "hover:border-purple-400/50", text: "text-purple-400", bg: "from-purple-900/30 to-purple-900/10", glow: "hover:shadow-purple-500/10" },
-                  };
-                  const c = colorMap[p.color];
 
                   const CardContent = (
                     <button
                       onClick={() => { sfx.click(); handlePurchase(p); }}
-                      className={`relative w-full h-full text-left p-5 flex flex-col justify-between ${
-                        p.badge ? "rounded-2xl" : `rounded-2xl border ${c.border} ${c.hoverBorder} bg-gradient-to-b ${c.bg} shadow-lg ${c.glow}`
-                      } transition-all duration-300 group hover:-translate-y-1`}
+                      className={`${CARD_BASE} h-full p-4 flex flex-col justify-between ${p.badge ? CARD_EMPHASIS : CARD_PLAIN}`}
                     >
-                      {p.badge && (
-                        <div className="absolute -top-0 right-4 z-10">
-                          <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-black px-3 py-1 rounded-b-lg shadow-lg tracking-wider">
-                            {p.badge}
-                          </div>
-                        </div>
-                      )}
-
                       <div>
-                        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.bg} border ${c.border} flex items-center justify-center mb-4`}>
-                          <Icon size={22} className={c.text} />
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className={ICON_TILE}>
+                            <Icon size={20} aria-hidden="true" className={p.badge ? "text-lc-accent" : "text-lc-tx1"} />
+                          </div>
+                          {p.badge && (
+                            <span className="inline-flex h-6 items-center rounded-full bg-lc-accent px-2.5 text-lc-meta font-extrabold text-lc-accent-ink whitespace-nowrap">
+                              가장 알뜰해요
+                            </span>
+                          )}
                         </div>
-                        <h4 className="text-white font-bold text-base mb-1">{p.name}</h4>
-                        <p className="text-white/40 text-xs leading-relaxed mb-3">{p.desc}</p>
+                        <h4 className="text-lc-name text-lc-tx0 mb-1">{p.name}</h4>
+                        <p className="text-lc-meta text-lc-tx1 mb-4">{p.desc}</p>
                       </div>
 
                       <div>
-                        <div className="flex items-baseline gap-2 mb-2">
-                          <span className="text-2xl font-black text-white">{formatPrice(p.price)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <Zap size={14} className={c.text} fill="currentColor" />
-                            <span className={`text-sm font-bold ${c.text}`}>+{p.energy}</span>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-1.5 text-lc-warn">
+                            <Zap size={15} aria-hidden="true" fill="currentColor" />
+                            <span className="text-lc-chip tabular-nums">+{p.energy}</span>
                           </div>
-                          <span className="text-[10px] text-white/25">{p.perUnit}</span>
+                          <span className="text-lc-meta text-lc-tx2">{p.perUnit}</span>
                         </div>
+                        <span className={`block ${PRICE}`}>{formatPrice(p.price)}</span>
                       </div>
                     </button>
                   );
 
-                  return p.badge ? (
-                    <PremiumCard key={p.type}>{CardContent}</PremiumCard>
-                  ) : (
-                    <div key={p.type}>{CardContent}</div>
-                  );
+                  return <div key={p.type}>{CardContent}</div>;
                 })}
               </motion.div>
             )}
@@ -625,23 +585,23 @@ const LucidStore = ({
                 {!userInfo?.isAdultVerified ? (
                   <button
                     onClick={() => { sfx.click(); onRequestAdultVerify?.(); }}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/5 border border-red-500/15 hover:bg-red-500/10 hover:border-red-500/25 transition-all group"
+                    className={`w-full min-h-lc-tap flex items-center gap-3 px-4 py-3 rounded-lc-1 border border-lc-line bg-lc-surface/60 hover:border-lc-line-strong hover:bg-lc-surface2 transition-colors group ${FOCUS}`}
                   >
-                    <Shield size={16} className="text-red-400 flex-shrink-0" />
-                    <span className="text-xs text-red-300/80 text-left flex-1">성인 인증을 완료하면 시크릿 상품을 구매할 수 있습니다.</span>
-                    <span className="text-[10px] text-red-400/60 font-bold group-hover:text-red-400 transition whitespace-nowrap">
+                    <Shield size={18} aria-hidden="true" className="text-lc-warn flex-shrink-0" />
+                    <span className="text-lc-ui text-lc-tx0 text-left flex-1">성인 인증을 완료하면 시크릿 상품을 구매할 수 있습니다.</span>
+                    <span className="text-lc-chip text-lc-accent whitespace-nowrap">
                       인증하기 →
                     </span>
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/10">
-                    <CheckCircle size={14} className="text-emerald-400 flex-shrink-0" />
-                    <span className="text-xs text-emerald-300/70">성인 인증 완료</span>
+                  <div className="flex items-center gap-2 px-4 py-2.5 rounded-lc-1 border border-lc-line bg-lc-surface/60">
+                    <CheckCircle size={16} aria-hidden="true" className="text-lc-teal flex-shrink-0" />
+                    <span className="text-lc-meta text-lc-tx1">성인 인증 완료</span>
                   </div>
                 )}
 
                 {/* Product cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {SECRET_PRODUCTS.map((p) => {
                     const Icon = p.icon;
                     const isPermanent = p.type === "SECRET_UNLOCK_PERMANENT";
@@ -657,44 +617,33 @@ const LucidStore = ({
                             handlePurchase(p);
                           }
                         }}
-                        className={`relative text-left p-5 rounded-2xl border transition-all duration-300 group hover:-translate-y-0.5 ${
-                          isPermanent
-                            ? "border-amber-500/20 bg-gradient-to-b from-amber-900/20 to-amber-950/30 hover:border-amber-400/40 shadow-lg shadow-amber-500/5"
-                            : "border-indigo-500/20 bg-gradient-to-b from-indigo-900/20 to-indigo-950/30 hover:border-indigo-400/40"
-                        }`}
+                        className={`${CARD_BASE} p-5 group ${CARD_PLAIN}`}
                       >
-                        {/* 미인증 시 잠금 뱃지 */}
-                        {!isVerified && (
-                          <div className="absolute top-3 right-3 flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1 rounded-lg">
-                            <Lock size={10} className="text-white/40" />
-                            <span className="text-[9px] text-white/40">인증 필요</span>
-                          </div>
-                        )}
-
-                        <div className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${
-                          isPermanent ? "text-amber-400/70" : "text-indigo-400/70"
-                        }`}>
-                          {p.tag}
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <span className={`text-lc-meta font-bold ${isPermanent ? "text-lc-accent" : "text-lc-tx1"}`}>
+                            {p.tag}
+                          </span>
+                          {/* 미인증 시 잠금 뱃지 */}
+                          {!isVerified && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-lc-line px-2.5 py-0.5 text-lc-meta text-lc-tx1">
+                              <Lock size={12} aria-hidden="true" />
+                              인증 필요
+                            </span>
+                          )}
                         </div>
 
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${
-                          isPermanent
-                            ? "bg-gradient-to-br from-amber-600/20 to-amber-800/20 border border-amber-500/20"
-                            : "bg-gradient-to-br from-indigo-600/20 to-indigo-800/20 border border-indigo-500/20"
-                        }`}>
-                          <Icon size={22} className={isPermanent ? "text-amber-400" : "text-indigo-400"} />
+                        <div className={`${ICON_TILE} mb-3`}>
+                          <Icon size={20} aria-hidden="true" className="text-lc-accent" />
                         </div>
 
-                        <h4 className="text-white font-bold text-base mb-2">{p.name}</h4>
-                        <p className="text-white/40 text-xs leading-relaxed whitespace-pre-line mb-5">{p.desc}</p>
+                        <h4 className="text-lc-name text-lc-tx0 mb-1.5">{p.name}</h4>
+                        <p className="text-lc-meta text-lc-tx1 whitespace-pre-line mb-5">{p.desc}</p>
 
-                        <div className="flex items-center justify-between">
-                          <span className="text-xl font-black text-white">{formatPrice(p.price)}</span>
-                          <div className={`flex items-center gap-1 text-xs font-medium ${
-                            isPermanent ? "text-amber-400" : "text-indigo-400"
-                          }`}>
-                            {isVerified ? "구매하기" : "인증 후 구매"} <ArrowRight size={12} />
-                          </div>
+                        <div className="flex items-end justify-between gap-3">
+                          <span className={PRICE}>{formatPrice(p.price)}</span>
+                          <span className="flex items-center gap-1 text-lc-chip text-lc-accent whitespace-nowrap">
+                            {isVerified ? "구매하기" : "인증 후 구매"} <ArrowRight size={14} aria-hidden="true" />
+                          </span>
                         </div>
                       </button>
                     );
@@ -729,98 +678,68 @@ const LucidStore = ({
                         if (needsAdult) { onRequestAdultVerify?.(); return; }
                         handlePurchase(p);
                       }}
-                      className={`relative w-full text-left p-6 transition-all duration-300 ${
-                        isPremium ? "rounded-2xl" : "rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-900/20 via-slate-900/50 to-indigo-950/20 hover:border-indigo-400/40"
-                      } ${isCurrentTier ? "ring-2 ring-emerald-500/50" : ""}`}
+                      className={`${CARD_BASE} p-5 sm:p-6 ${isPremium ? CARD_EMPHASIS : CARD_PLAIN} ${
+                        isCurrentTier ? "ring-2 ring-lc-teal/60" : ""
+                      }`}
                     >
-                      {isCurrentTier && (
-                        <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold px-3 py-1 rounded-full">
-                          <CheckCircle size={12} /> 구독 중
-                        </div>
-                      )}
-                      {isDowngrade && (
-                        <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-white/5 border border-white/10 text-white/50 text-[10px] font-bold px-3 py-1 rounded-full">
-                          <Lock size={12} /> 미드나잇 만료 후 변경 가능
+                      {(isCurrentTier || isDowngrade) && (
+                        <div className="mb-3 flex">
+                          {isCurrentTier && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-lc-teal/40 bg-lc-teal/10 px-3 py-0.5 text-lc-meta font-bold text-lc-teal">
+                              <CheckCircle size={14} aria-hidden="true" /> 구독 중
+                            </span>
+                          )}
+                          {isDowngrade && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-lc-line px-3 py-0.5 text-lc-meta font-bold text-lc-tx1">
+                              <Lock size={14} aria-hidden="true" /> 미드나잇 만료 후 변경 가능
+                            </span>
+                          )}
                         </div>
                       )}
 
                       <div className="flex items-center gap-3 mb-4">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          isPremium
-                            ? "bg-gradient-to-br from-rose-600/20 to-purple-600/20 border border-rose-500/20"
-                            : "bg-gradient-to-br from-indigo-600/20 to-blue-600/20 border border-indigo-500/20"
-                        }`}>
-                          {isPremium ? <Crown size={20} className="text-rose-400" /> : <Star size={20} className="text-indigo-400" />}
+                        <div className={ICON_TILE}>
+                          {isPremium ? <Crown size={20} aria-hidden="true" className="text-lc-accent" /> : <Star size={20} aria-hidden="true" className="text-lc-accent" />}
                         </div>
-                        <div>
-                          <h4 className="text-white font-bold text-base">{p.name}</h4>
-                          <span className={`text-[10px] uppercase tracking-widest font-bold ${
-                            isPremium ? "text-rose-400/60" : "text-indigo-400/60"
-                          }`}>{p.tier}</span>
-                        </div>
+                        <h4 className="text-lc-card text-lc-tx0">{p.name}</h4>
                       </div>
 
-                      <ul className="space-y-2.5 mb-6">
+                      <ul className="space-y-2 mb-5">
                         {p.benefits.map((b, i) => (
-                          <li key={i} className="flex items-start gap-2.5 text-sm text-white/70">
-                            <CheckCircle size={15} className={`mt-0.5 flex-shrink-0 ${isPremium ? "text-rose-400" : "text-indigo-400"}`} />
+                          <li key={i} className="flex items-start gap-2.5 text-lc-ui text-lc-tx1">
+                            <CheckCircle size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-lc-teal" />
                             <span>{b}</span>
                           </li>
                         ))}
                       </ul>
 
                       {p.adultOnly && (
-                        <div className={`flex items-center gap-1.5 mb-4 text-[10px] ${
-                          needsAdult ? "text-red-400/60" : "text-emerald-400/60"
+                        <div className={`flex items-center gap-1.5 mb-4 text-lc-meta font-semibold ${
+                          needsAdult ? "text-lc-warn" : "text-lc-teal"
                         }`}>
-                          {needsAdult ? <Lock size={10} /> : <CheckCircle size={10} />}
+                          {needsAdult ? <Lock size={14} aria-hidden="true" /> : <CheckCircle size={14} aria-hidden="true" />}
                           {needsAdult ? "성인 인증 필요" : "성인 인증 완료"}
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-black text-white">{formatPrice(p.price)}</span>
-                          <span className="text-xs text-white/30">/월</span>
+                          <span className={PRICE}>{formatPrice(p.price)}</span>
+                          <span className="text-lc-meta text-lc-tx2">/월</span>
                         </div>
                         {!isCurrentTier && (
-                          <div className={`flex items-center gap-1 text-xs font-bold px-4 py-2 rounded-lg ${
-                            isPremium
-                              ? "bg-gradient-to-r from-rose-600 to-pink-600 text-white"
-                              : "bg-indigo-600 text-white"
-                          }`}>
-                            {needsAdult ? "인증 후 구독" : "구독하기"} <ChevronRight size={14} />
-                          </div>
+                          <span className="inline-flex min-h-lc-tap items-center gap-1 rounded-lc-1 bg-lc-accent px-5 text-lc-ui font-bold text-lc-accent-ink">
+                            {needsAdult ? "인증 후 구독" : "구독하기"} <ChevronRight size={16} aria-hidden="true" />
+                          </span>
                         )}
                       </div>
                     </button>
                   );
 
-                  return isPremium ? (
-                    <div key={p.type} className="relative">
-                      {/* Premium aura effect */}
-                      <motion.div
-                        className="absolute -inset-1 rounded-3xl opacity-40"
-                        style={{
-                          background: "linear-gradient(135deg, rgba(225,29,72,0.3), rgba(168,85,247,0.3), rgba(225,29,72,0.3))",
-                          filter: "blur(20px)",
-                        }}
-                        animate={{
-                          opacity: [0.3, 0.5, 0.3],
-                          scale: [1, 1.02, 1],
-                        }}
-                        transition={{ duration: 3, repeat: Infinity }}
-                      />
-                      <div className="relative rounded-2xl border border-rose-500/20 bg-gradient-to-br from-rose-900/20 via-purple-900/20 to-rose-950/20 overflow-hidden">
-                        {PassCard}
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={p.type}>{PassCard}</div>
-                  );
+                  return <div key={p.type}>{PassCard}</div>;
                 })}
 
-                <p className="text-center text-white/20 text-xs mt-2">
+                <p className="text-center text-lc-meta text-lc-tx2 mt-2">
                   구독은 결제일로부터 30일간 유효합니다
                 </p>
               </motion.div>
