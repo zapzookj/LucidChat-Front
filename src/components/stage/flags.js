@@ -19,14 +19,14 @@ export function isStageEnabled() {
 
 /**
  * [채팅 무대] 스탠딩 아래쪽 처리 — 그림이 허벅지에서 끊겨(카우보이 숏) 잘린 선이 대화창 위로 드러나던 것(docs/70 M-16).
- *   line  (기본) 아래를 흐리게 지우고, 그림 끝을 입력창 줄에 맞춰 내린다
- *   fade         아래를 흐리게 지우기만 한다(자리는 종전)
+ *   line         아래를 흐리게 지우고, 그림 끝을 입력창 줄에 맞춰 내린다
+ *   fade  (기본) 아래를 흐리게 지우기만 한다(자리는 종전)
  *   sink         흐림 없이 화면 아래 끝까지 내린다(화면 끝에서 잘린다)
  *   plain        종전 그대로
  * 비교용: 주소에 ?foot=fade 처럼 한 번 붙이면 이 탭에서 그 안으로 본다. 확정되면 이 스위치는 걷는다.
  */
 const FOOT_KEY = "lc.stage.foot";
-const FOOT_DEFAULT = "line";
+const FOOT_DEFAULT = "fade"; // 2026-12-14 종원 확정(운영에서 네 안 비교)
 export const STAGE_FOOT_VARIANTS = Object.freeze(["line", "fade", "sink", "plain"]);
 
 export function stageFootVariant() {
