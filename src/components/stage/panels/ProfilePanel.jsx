@@ -1,3 +1,4 @@
+import { FONT } from "../../../design/tokens";
 import { useEffect, useState } from "react";
 import { ChevronRight, Heart, User } from "lucide-react";
 import { Button, Notice, Overlay } from "../ui";
@@ -17,7 +18,7 @@ import { DIFFICULTY_META } from "../../../utils/difficultyMeta";
  *
  * 로비 · 스튜디오가 쓰는 다른 모양(immersive · card · dossier)은 건드리지 않는다.
  */
-const SERIF = { fontFamily: "'Noto Serif KR', serif" };
+const SERIF = { fontFamily: FONT.serif };
 const FAIL = "잠시 뒤에 다시 시도해 주세요.";
 
 function Rec({ label, value }) {

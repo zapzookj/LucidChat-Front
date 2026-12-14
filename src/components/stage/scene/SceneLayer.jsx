@@ -141,7 +141,7 @@ export default function SceneLayer({ stage, mobile = false, origin = null, onOri
           >
             <div
               ref={picRef}
-              className={`relative overflow-hidden bg-stage-surface2 shadow-[0_20px_60px_rgba(0,0,0,0.6)] ${picFull ? "" : "rounded-[14px]"}`}
+              className={`relative overflow-hidden bg-stage-surface2 shadow-lc-modal ${picFull ? "" : "rounded-[14px]"}`}
               style={{ aspectRatio: "16 / 9", width: picWidth, maxWidth: "100%" }}
             >
               <AnimatePresence initial={false}>

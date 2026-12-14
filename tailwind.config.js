@@ -1,3 +1,11 @@
+import plugin from "tailwindcss/plugin";
+import { COLOR, TYPE, RADIUS, TAP, SHADOW, GLASS, FONT, cssVariables } from "./src/design/tokens.js";
+
+// [공용 디자인 토큰] src/design/tokens.js 가 단일 출처다 (정본: aichat docs/71).
+//   lc-*  = 공용 이름. 새 화면(로비·플레이그라운드 …)은 이것만 쓴다.
+//   stage-* · st-* = 채팅 무대가 쓰는 옛 이름. 같은 객체를 가리키므로 값이 갈라질 수 없다.
+const prefixed = (prefix, map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [`${prefix}-${k}`, v]));
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -44,6 +52,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Pretendard"', '"Noto Sans KR"', 'sans-serif'],
+        "lc-serif": FONT.serif.split(",").map((f) => f.trim()),
       },
       // [블록 A R2] 로비 디자인 토큰 — 정본: aichat docs/15_assets/lobby_redesign_mockup.html
       //   타입 스케일(데스크톱): 26/22/19/17/15/12.5/11 · 간격 리듬: 4 8 12 16 24 32 48 64
@@ -58,13 +67,9 @@ export default {
         "lb-badge": ["12px",  { lineHeight: "1.4" }],
         // [채팅 무대 0단계] 정본: aichat docs/70 E-1 · 목업 70_assets/chat_stage_mockup_r2.html
         //   12px 미만 금지. st-meta(12.5)는 stage-tx2를 쓸 수 있는 최소 크기다.
-        "st-line":  ["17px",   { lineHeight: "1.6",  fontWeight: "600" }],
-        "st-name":  ["15.5px", { lineHeight: "1.3",  fontWeight: "700" }],
-        "st-narr":  ["14.5px", { lineHeight: "1.6" }],
-        "st-ui":    ["14px",   { lineHeight: "1.5" }],
-        "st-chip":  ["13.5px", { lineHeight: "1.3",  fontWeight: "600" }],
-        "st-meta":  ["12.5px", { lineHeight: "1.5" }],
-        "st-title": ["17px",   { lineHeight: "1.35", fontWeight: "800" }],
+        //   값은 src/design/tokens.js TYPE (speech·name·narr·ui·chip·meta·title).
+        ...prefixed("st", TYPE),
+        ...prefixed("lc", TYPE),
       },
       // [채팅 무대 0단계] 층 순서는 숫자를 직접 쓰지 않고 이름으로 고정한다 (docs/70 E-1).
       zIndex: {
@@ -78,13 +83,11 @@ export default {
         "st-sheet": "9",
         "st-show": "12",
       },
-      borderRadius: {
-        "st-1": "12px",
-        "st-2": "16px",
-        "st-3": "22px",
-      },
-      minHeight: { "st-tap": "44px" },
-      minWidth: { "st-tap": "44px" },
+      borderRadius: { ...prefixed("st", RADIUS), ...prefixed("lc", RADIUS) },
+      minHeight: { "st-tap": TAP, "lc-tap": TAP },
+      minWidth: { "st-tap": TAP, "lc-tap": TAP },
+      boxShadow: prefixed("lc", SHADOW),
+      backdropBlur: { lc: GLASS.blur },
       colors: {
         lobby: {
           bg: "#141827",
@@ -101,22 +104,9 @@ export default {
           extreme: "#f87171",
         },
         // [채팅 무대 0단계] 로비 팔레트를 뿌리로 쓴다. 그림 위라 면을 줄이고 먹색 스크림을 쓴다.
-        stage: {
-          ink: "#0c0f1a",
-          surface: "#1b2134",
-          surface2: "#262d45",
-          line: "rgba(210,195,250,0.16)",
-          "line-strong": "rgba(210,195,250,0.34)",
-          tx0: "#f5f3fc",
-          tx1: "#c3c6d6",
-          tx2: "#9aa0b8",
-          accent: "#d2c3fa",
-          "accent-ink": "#231d38",
-          teal: "#9cced4",
-          warn: "#e6c48d",
-          danger: "#f2a3ad",
-          thought: "#c9a6ff",
-        },
+        //   값은 src/design/tokens.js COLOR. stage = 옛 이름, lc = 공용 이름(유리 면·가림막 포함).
+        stage: COLOR,
+        lc: { ...COLOR, glass: GLASS.bg, veil: GLASS.veil },
         mode: {
           story: {
             from: "#fbbf24",     // amber-400
@@ -163,5 +153,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // 같은 토큰을 CSS 변수로도 내보낸다 — 손으로 쓴 CSS·인라인 style이 var(--lc-*)로 읽는다.
+    plugin(({ addBase }) => addBase({ ":root": cssVariables() })),
+  ],
 }

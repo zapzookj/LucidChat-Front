@@ -1,3 +1,4 @@
+import { FONT } from "../../../design/tokens";
 import { Fragment, useState } from "react";
 import { Clapperboard, Flag, Play, Sparkles, ThumbsDown, ThumbsUp, Trash2, Zap } from "lucide-react";
 import { Button, IconButton, Overlay } from "../ui";
@@ -21,7 +22,7 @@ import { flattenStatDeltas } from "../../../utils/statDeltas";
  * messages 한 건: { role: USER | ASSISTANT | SYSTEM | NPC, cleanContent, speaker, logId, rating,
  *                   hasInnerThought, thoughtUnlocked, innerThought }
  */
-const SERIF = { fontFamily: "'Noto Serif KR', serif" };
+const SERIF = { fontFamily: FONT.serif };
 
 /** `*지문*`과 대사를 나눠 그린다 — 운영 말풍선과 같은 규칙. */
 function Rich({ text }) {

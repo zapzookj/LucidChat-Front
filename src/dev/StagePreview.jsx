@@ -478,7 +478,7 @@ export default function StagePreview() {
           <h2 className="text-st-name">글자</h2>
           <p className="text-st-name">이름 15.5 — 아이리</p>
           <p className="text-st-narr text-stage-tx1">나레이션 14.5 — 창밖으로 저녁 빛이 길게 들어온다.</p>
-          <p className="text-st-line">대사 17 — 오늘은 조금 늦었네. 기다리고 있었어.</p>
+          <p className="text-st-speech">대사 17 — 오늘은 조금 늦었네. 기다리고 있었어.</p>
           <p className="text-st-ui">UI 14 · <span className="text-st-chip">칩 13.5</span> · <span className="text-st-meta text-stage-tx2">메타 12.5 (가장 작은 크기)</span></p>
         </section>
 

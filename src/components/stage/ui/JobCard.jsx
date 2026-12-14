@@ -29,7 +29,7 @@ export default function JobCard({ status = "working", title, detail, thumbUrl, p
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ ...SPRING.pop, scale: done ? { duration: 0.7, ease: EASE.out } : SPRING.pop }}
       whileTap={action ? { scale: 0.96 } : undefined}
-      className={`relative flex items-center gap-2.5 py-2 pl-2 pr-3 rounded-st-2 border text-left bg-stage-ink/85 shadow-[0_12px_34px_rgba(0,0,0,0.45)] ${border} ${className}`}
+      className={`relative flex items-center gap-2.5 py-2 pl-2 pr-3 rounded-st-2 border text-left bg-stage-ink/85 shadow-lc-pop ${border} ${className}`}
     >
       <span
         className="relative flex-none w-16 h-10 rounded-[9px] overflow-hidden bg-stage-surface2 bg-cover bg-center grid place-items-center"

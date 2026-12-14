@@ -434,7 +434,7 @@ export default function StageDialogue({
                 aria-label="대화 입력"
                 placeholder={blocked ? "에너지가 모자라요" : `${characterName || "캐릭터"}에게 말 걸기`}
                 className={
-                  "w-full h-[50px] pl-4 pr-12 rounded-st-2 border bg-[rgba(27,33,52,0.86)] backdrop-blur-md text-[16px] text-stage-tx0 " +
+                  "w-full h-[50px] pl-4 pr-12 rounded-st-2 border bg-lc-glass backdrop-blur-md text-[16px] text-stage-tx0 " +
                   "placeholder:text-stage-tx2 outline-none transition-colors duration-150 disabled:opacity-60 " +
                   (input.length >= MAX_LEN ? "border-stage-danger/70 " : actionMode ? "border-stage-thought/60 italic text-[#d9c8ff] " : "border-stage-line-strong focus:border-stage-accent ")
                 }

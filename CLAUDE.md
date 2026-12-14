@@ -28,6 +28,17 @@
   ChatPage/ChatPageV2 인트로 페이드 게이트, 사운드 정책(BGM 옵트인 · 호버/클릭 SFX 금지 ·
   결정적 순간만 `sfx.chime`).
 
+## 공용 디자인 토큰 (2026-12-14 — 채팅 무대의 값을 화면 전체의 기준으로)
+
+- **단일 출처: `src/design/tokens.js`** (색·글자·모서리·그림자·유리 면·모션 숫자). 정본 문서: `aichat` 저장소 `docs/71`.
+- 쓰는 이름은 `lc-*` — 색 `bg-lc-surface`·`text-lc-tx1`·`border-lc-line`, 글자 `text-lc-ui`, 모서리 `rounded-lc-2`,
+  그림자 `shadow-lc-pop`, 유리 면 `bg-lc-glass backdrop-blur-lc`, 터치 `min-h-lc-tap`. CSS에서는 `var(--lc-*)`.
+- 채팅 무대의 `stage-*`·`st-*`는 **같은 객체를 가리키는 옛 이름**이다. 무대 파일에서는 그대로 두고, 새 화면에는 쓰지 않는다.
+- 모션은 `src/design/motion.js`(전이 묶음·`riseIn`·`pressable`·`useLcMotion`). 기본 부품은 `src/design/ui.js`.
+- 토큰 이름을 지을 때: **그림자·글자 이름이 색 이름과 겹치면 안 된다**(`shadow-lc-thought`가 그림자 색 규칙까지 만든 적이 있다).
+  `tokens.js` 주석에 클래스 이름을 그대로 적지 않는다(Tailwind가 주워 빌드에 넣는다).
+- 로비의 `lobby.*`·`lb-*`·`aurora-*`는 개편 전 로비의 것이다. 새 코드에 쓰지 않는다.
+
 ## 채팅 무대 정본 (2026-12-10 착수 — 종원 승인)
 
 - 설계·결정 정본: `aichat` 저장소 `docs/70_Chat_Stage_Redesign_2026-12-10.md`(구현 계획은 M절),

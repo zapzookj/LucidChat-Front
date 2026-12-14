@@ -101,7 +101,7 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
                           "focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent " +
                           (mine
                             ? "border-stage-warn bg-stage-warn/20 text-stage-tx0"
-                            : "border-stage-warn/35 bg-[rgba(27,33,52,0.86)] text-stage-tx0 hover:bg-stage-warn/10 disabled:hover:bg-[rgba(27,33,52,0.86)]")
+                            : "border-stage-warn/35 bg-lc-glass text-stage-tx0 hover:bg-stage-warn/10 disabled:hover:bg-lc-glass")
                         }
                       >
                         <i aria-hidden="true" className="flex-none grid place-items-center w-6 h-6 rounded-full border border-stage-warn/50 text-st-meta not-italic font-bold text-stage-warn">
@@ -127,7 +127,7 @@ export default function StoryChoices({ options = [], onSelect, actions = false, 
               disabled={actionsDisabled || picked >= 0}
               onClick={() => onAction?.(type)}
               {...pressable(actionsDisabled || picked >= 0)}
-              className="min-h-st-tap inline-flex items-center gap-1.5 rounded-full border border-stage-line-strong bg-[rgba(27,33,52,0.86)] px-3.5 text-st-chip text-stage-tx0 transition-colors hover:bg-stage-surface2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent"
+              className="min-h-st-tap inline-flex items-center gap-1.5 rounded-full border border-stage-line-strong bg-lc-glass px-3.5 text-st-chip text-stage-tx0 transition-colors hover:bg-stage-surface2 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent"
             >
               <Icon size={15} aria-hidden="true" className="text-stage-tx1" />
               {label}

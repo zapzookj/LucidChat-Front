@@ -56,7 +56,7 @@ export default function Overlay({
           className={`fixed inset-0 z-50 flex ${mobile ? "items-end justify-center" : side === "left" ? "justify-start" : "justify-end"}`}
         >
           <motion.div
-            className="absolute inset-0 bg-[rgba(6,8,14,0.6)]"
+            className="absolute inset-0 bg-lc-veil"
             onClick={onClose}
             aria-hidden="true"
             initial={{ opacity: 0 }}
@@ -86,7 +86,7 @@ export default function Overlay({
             style={mobile ? { paddingBottom: "env(safe-area-inset-bottom)" } : { paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
             className={
               "relative flex flex-col outline-none border border-stage-line-strong " +
-              "bg-gradient-to-b from-[#20263d] to-[#171c2e] text-stage-tx0 shadow-[0_-18px_60px_rgba(0,0,0,0.5)] " +
+              "bg-gradient-to-b from-lc-sheet-top to-lc-sheet-bottom text-stage-tx0 shadow-lc-sheet " +
               (mobile
                 ? "w-full max-w-lg max-h-[86dvh] rounded-t-st-3 border-b-0 "
                 : `h-full ${widthClass} ${side === "left" ? "border-l-0 rounded-r-st-3" : "border-r-0 rounded-l-st-3"} `) +

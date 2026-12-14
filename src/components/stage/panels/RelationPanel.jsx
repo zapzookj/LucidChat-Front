@@ -1,3 +1,4 @@
+import { FONT } from "../../../design/tokens";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Lock, User } from "lucide-react";
 import { Overlay } from "../ui";
@@ -27,7 +28,7 @@ import { RELATION_STEPS, relationTheme } from "./relationTheme";
  * 직전 값은 패널이 스스로 기억한다(운영과 같은 방식). 캐릭터가 바뀌면 비교를 버린다 —
  * 다른 캐릭터와의 차이는 "변화"가 아니다(운영 D-32).
  */
-const SERIF = { fontFamily: "'Noto Serif KR', serif" };
+const SERIF = { fontFamily: FONT.serif };
 
 function Section({ icon, title, children }) {
   return (

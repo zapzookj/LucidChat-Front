@@ -62,7 +62,7 @@ export default function ThoughtBubble({ visible = false, onUnlock, isUnlocking =
               "pointer-events-auto flex items-center gap-2 min-h-st-tap pl-2.5 pr-3.5 py-2 whitespace-nowrap " +
               "rounded-[20px] rounded-bl-[6px] border border-[rgba(201,166,255,0.45)] backdrop-blur-md " +
               "bg-gradient-to-br from-[rgba(88,40,150,0.86)] to-[rgba(140,70,220,0.7)] " +
-              "text-st-chip font-bold text-stage-tx0 shadow-[0_10px_30px_rgba(80,30,150,0.45)] " +
+              "text-st-chip font-bold text-stage-tx0 shadow-lc-bubble " +
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-accent disabled:opacity-60"
             }
           >
