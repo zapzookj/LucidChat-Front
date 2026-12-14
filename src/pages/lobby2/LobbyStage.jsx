@@ -108,7 +108,7 @@ export default function LobbyStage({ items, lookup, room, worlds, guest, onOpenP
     <Motion.section
       {...rise(1)}
       aria-label={isContinue ? "이어서 대화하기" : "만나볼 캐릭터"}
-      className="relative isolate mt-4 h-[540px] overflow-hidden rounded-[20px] border border-lc-line bg-lc-ink shadow-lc-pop sm:mt-5 sm:h-[452px] sm:rounded-lc-3"
+      className="relative isolate mt-4 h-[540px] overflow-hidden overflow-clip rounded-[20px] border border-lc-line bg-lc-ink shadow-lc-pop sm:mt-5 sm:h-[452px] sm:rounded-lc-3"
       style={castBackdrop(visual.art)}
     >
       {/* 배경 — 준비되면 스며든다 */}
@@ -129,7 +129,7 @@ export default function LobbyStage({ items, lookup, room, worlds, guest, onOpenP
       <AnimatePresence initial={false}>
         <Motion.div
           key={`sp-${visual.key}`}
-          className="absolute inset-x-0 bottom-0 top-0 sm:left-auto sm:right-[3%] sm:top-[-18%] sm:w-[46%]"
+          className="absolute inset-x-0 bottom-[-6%] top-[3%] sm:bottom-[-42%] sm:left-auto sm:right-[2%] sm:top-[5%] sm:w-[46%]"
           initial={reduce ? { opacity: 0 } : { opacity: 0, x: 18 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, transition: TRANSITION.quick }}
