@@ -115,6 +115,26 @@ function makeVideo(src) {
 const ready = (v) => v.readyState >= 2;
 
 /**
+ * 프레임을 그릴 수 있을 때까지(readyState ≥ 2) 기다린다. 탐색 뒤에는 loadeddata가 다시 오지 않으므로
+ * seeked·canplay·playing도 함께 듣고, 그래도 안 오면 상한 시간 뒤 진행한다(그동안은 이전 프레임으로 섞인다).
+ */
+function waitReady(v, ms = 1200) {
+  if (ready(v)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const evs = ["loadeddata", "canplay", "seeked", "playing"];
+    let timer = 0;
+    const done = () => {
+      clearTimeout(timer);
+      evs.forEach((e) => v.removeEventListener(e, check));
+      resolve();
+    };
+    const check = () => { if (ready(v)) done(); };
+    evs.forEach((e) => v.addEventListener(e, check));
+    timer = setTimeout(done, ms);
+  });
+}
+
+/**
  * 알파 팩 루프 합성기. emotion이 바뀌면 새 루프를 처음부터 재생해 HELPER_CROSSFADE_MS 동안 섞는다.
  * 문제가 생기면 onFail() — 이후 포스터 경로.
  */
@@ -192,18 +212,36 @@ function AlphaLoop({ emotion, keys, crop, playing, onFail }) {
 
     const go = async (to) => {
       const v = vid(to);
-      if (!v || v === st.A || v === st.B) return;
+      if (!v || v === st.B) return;
+      let fromK = 0; // 크로스페이드 진행도(0~1)의 시작점
+      if (v === st.A) {
+        if (!st.B) return;
+        // 전환 도중 원래 감정으로 돌아옴(예: THINKING이 섞이는 중 IDLE) — 앞 코드는 여기서 그냥 return해
+        // 진행 중이던 전환이 끝까지 가서 **엉뚱한 감정에 멈췄다.** 역할을 바꿔 지금 섞인 만큼에서 되돌린다.
+        const token = ++st.token;
+        st.A = st.B;
+        st.B = v;
+        fromK = 1 - st.mix;
+        return fade(v, token, fromK);
+      }
       const token = ++st.token;
       try { v.currentTime = 0; } catch { /* 메타데이터 전 — 처음부터 재생된다 */ }
       if (playingRef.current) play(v);
-      if (!ready(v)) await new Promise((r) => v.addEventListener("loadeddata", r, { once: true }));
+      // ⚠ 'loadeddata'만 기다리면 안 된다 — 이미 받아 둔 영상은 currentTime=0 탐색으로 readyState가 1로
+      // 떨어지는데, loadeddata는 로드당 한 번뿐이라 다시 오지 않는다. 그러면 여기서 영원히 멈춰 감정이
+      // IDLE에 고정됐다(2026-12-14 운영 신고 — 5종 미리받기가 끝난 뒤의 모든 전환). 여러 이벤트 + 상한.
+      await waitReady(v);
       if (dead || token !== st.token) return;
       if (st.B && st.B !== v) { // 진행 중이던 전환을 덮어쓴다 — 섞이던 쪽은 끝까지 간 것으로
         if (st.mix >= 0.5) { const old = st.A; st.A = st.B; if (old !== st.A) old.pause(); } else st.B.pause();
       }
       st.B = v;
       st.mix = 0;
-      const t0 = performance.now();
+      return fade(v, token, fromK);
+    };
+
+    const fade = async (v, token, fromK) => {
+      const t0 = performance.now() - fromK * HELPER_CROSSFADE_MS;
       for (;;) {
         const k = (performance.now() - t0) / HELPER_CROSSFADE_MS;
         if (k >= 1 || dead || token !== st.token) break;
