@@ -117,7 +117,7 @@ export default function EndSheet({ open, onClose, view, heroineName, onResolve }
                   </ul>
                 </>
               ) : (
-                <p className="text-lc-tx0">{view?.canonBlockedReason || "이 이야기는 본편에 이어 붙일 수 없어요."} 꿈으로는 남길 수 있어요.</p>
+                <p className="text-lc-tx0">{String(view?.canonBlockedReason || "이 이야기는 본편에 이어 붙일 수 없어요").replace(/[.\s]+$/, "")}. 꿈으로는 남길 수 있어요.</p>
               )}
             </Fate>
             <Fate id="DREAM" pick={pick} setPick={setPick}>

@@ -19,7 +19,7 @@ const islandFor = (dayPart) => (dayPart === "NIGHT" ? ISLAND.night : ISLAND.dusk
 
 export function SimBackdrop({ view, dayPart }) {
   if (!view) return null;
-  const island = view.specialId === "island";
+  const island = String(view.specialId || "").toLowerCase() === "island";
   return (
     <div data-sim="backdrop" aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none">
       {island ? (
@@ -120,7 +120,7 @@ export function SimBand({ view, onEnd, endDisabled = false, replay = false, clos
         ))}
         <span className="whitespace-nowrap tabular-nums">{replay ? "다시 읽는 중" : `${turn} / 최대 ${max}턴`}</span>
       </div>
-      {view.imagined && view.specialId !== "island" && view.placeName ? (
+      {view.imagined && String(view.specialId || "").toLowerCase() !== "island" && view.placeName ? (
         <span className="self-start px-2.5 py-0.5 rounded-full bg-[rgba(10,24,30,0.6)] text-lc-meta text-lc-tx1">상상 배경 · {view.placeName}</span>
       ) : null}
       {closing && !replay ? (
