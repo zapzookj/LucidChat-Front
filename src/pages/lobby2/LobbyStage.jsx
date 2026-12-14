@@ -33,7 +33,9 @@ function buildSlots({ items, room, worlds, lookup }) {
     const match = theater ? null : (lookup || items || []).find((c) => String(c.characterId) === String(room.characterId));
     const thumb = theater ? room.leadHeroineThumbnailUrl : room.characterThumbnailUrl;
     const art = getCharacterPresentation(match || { thumbnailUrl: thumb, ugc: !match });
-    const world = theater ? (worlds || []).find((w) => w.worldId === room.worldId || w.displayName === room.worldDisplayName) : null;
+    // 스토리(V2) 방은 서버가 캐릭터 칸에 세계관 이름·그림을 넣어 준다(RoomSummaryResponse) — 캐릭터가 아니라 장면으로 세운다
+    const storyWorld = !theater && !match ? (worlds || []).find((w) => w.displayName === room.characterName) : null;
+    const world = theater ? (worlds || []).find((w) => w.worldId === room.worldId || w.displayName === room.worldDisplayName) : storyWorld;
     slots.push({
       key: `room-${room.type}-${room.roomId}`,
       kind: "continue",
@@ -42,7 +44,8 @@ function buildSlots({ items, room, worlds, lookup }) {
       mode: theater ? "THEATER" : (room.chatMode === "STORY" ? "STORY" : "SANDBOX"),
       thumb,
       art,
-      background: theater ? (world?.heroImageUrl || world?.thumbnailUrl || "") : art.backgroundUrl,
+      scene: Boolean(storyWorld), // 세울 캐릭터 그림이 없다 — 배경만
+      background: (theater || storyWorld) ? (world?.heroImageUrl || world?.thumbnailUrl || "") : art.backgroundUrl,
     });
   }
   for (const c of items || []) {
@@ -63,7 +66,7 @@ export default function LobbyStage({ items, lookup, room, worlds, guest, onOpenP
   const picked = slots.find((s) => s.key === pickedKey) || slots[0] || null;
   const [constrained] = useState(isConstrainedNetwork);
 
-  const spriteOf = (s) => imageSrc(s?.thumb, 640);
+  const spriteOf = (s) => (s?.scene ? "" : imageSrc(s?.thumb, 640));
   const pickedSprite = spriteOf(picked);
   const pickedReady = !picked || !pickedSprite || isImageReady(pickedSprite) || arrivedKey === picked.key;
   const held = slots.find((s) => s.key === heldKey) || null;
@@ -90,7 +93,7 @@ export default function LobbyStage({ items, lookup, room, worlds, guest, onOpenP
   // 한가할 때 나머지 자리의 캐릭터 그림을 미리 받아 둔다(배경은 무거워서 미리 받지 않는다)
   useEffect(() => {
     if (!visualKey) return undefined;
-    return preloadWhenIdle(slots.filter((s) => s.key !== visualKey).map((s) => imageSrc(s.thumb, 640)));
+    return preloadWhenIdle(slots.filter((s) => s.key !== visualKey && !s.scene).map((s) => imageSrc(s.thumb, 640)));
   }, [visualKey, slots]);
 
   if (!picked) return null;
@@ -98,7 +101,7 @@ export default function LobbyStage({ items, lookup, room, worlds, guest, onOpenP
   const waiting = visual.key !== picked.key; // 새 그림을 받는 중
   const sprite = spriteOf(visual);
   const background = !constrained && visual.background ? imageSrc(visual.background, 1280) : "";
-  const blurFallback = !background && visual.kind === "continue" ? imageSrc(visual.thumb, 640) : "";
+  const blurFallback = !background && visual.kind === "continue" && !visual.scene ? imageSrc(visual.thumb, 640) : "";
   const isContinue = picked.kind === "continue";
 
   return (

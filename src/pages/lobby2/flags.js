@@ -4,7 +4,7 @@
  * 종원 확인 뒤 DEFAULT_ON 을 true 로 바꿔 배포한다. 되돌릴 때도 이 값 하나다.
  */
 const KEY = "lc.lobby";
-const DEFAULT_ON = false;
+const DEFAULT_ON = true; // 2026-12-14 종원 확정 — 회원 화면 확인 뒤 켬. 끄기: ?lobby=0
 
 function readSwitch(param, key, fallback) {
   try {
