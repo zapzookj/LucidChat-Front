@@ -6,6 +6,24 @@ import { Busy, Face, Icon, Stage, Toast } from "./NovelUi";
 
 /** [이야기 · docs/76] 새 이야기 — 세계관 → 인물 → 스토리 라인(직접 쓰기 · AI로 살 붙이기 · AI 제안 3개). */
 const MAX_CAST = 6;
+const MAX_LINE = 6000; // 서버(NovelService.MAX_LINE)와 같은 값
+
+/** 고른 기획을 스토리 라인 글로 옮긴다 — 살 붙이기가 이 뼈대를 그대로 따른다. */
+const toLine = (p) => [`${p.t}. ${p.s}`, p.q && `질문: ${p.q}`, ...(p.parts || []).map((x, i) => `${i + 1}부 ${x.name}: ${x.text}`)].filter(Boolean).join("\n");
+
+/** 4부 구성. 결말은 쓰지 말라고 서버가 AI에게 일러둔다. 예전 초안에는 부 구성이 없다. */
+const Parts = ({ list }) => list?.length > 0 && <span className="parts">{list.map((x, i) => <span key={i}><b>{i + 1}부</b><span><strong>{x.name}</strong> {x.text}</span></span>)}</span>;
+
+/** 오래 걸리는 일은 얼마나 걸리는지, 지금 무엇을 하는지 알린다. */
+const WAIT = {
+  pitch: ["세계관과 인물의 내력을 읽고 있어요", "누가 왜 맞서는지 정하고 있어요", "1부에서 4부까지 판을 짜고 있어요", "거의 다 됐어요"],
+  rich: ["메모를 읽고 뼈대를 세우고 있어요", "부마다 무엇이 뒤집히는지 정하고 있어요", "결말까지 줄거리를 쓰고 있어요", "거의 다 됐어요"],
+};
+function Waiting({ kind }) {
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, 3)), 22000); return () => clearInterval(t); }, []);
+  return <p className="nwait" role="status">{WAIT[kind][i]}<Busy /><small>장편 한 편의 줄거리라 1~2분 걸려요.</small></p>;
+}
 
 const DRAFT = "lc.novel.draft";
 const readDraft = () => { try { return JSON.parse(window.sessionStorage.getItem(DRAFT)) || {}; } catch { return {}; } };
@@ -48,6 +66,7 @@ export default function NovelCreate() {
     if (busy) return;
     const my = ++seq.current;
     setBusy(name);
+    if (["pitch", "rich"].includes(step)) document.querySelector(".nv .write")?.scrollTo({ top: 0, behavior: "smooth" }); // 기다림 안내가 맨 위에 있다
     try { await fn(() => my === seq.current); } catch (e) { if (my === seq.current) setToast({ text: novelError(e) }); } finally { if (my === seq.current) setBusy(""); }
   };
   const enrich = (text) => act("rich", async (on) => { const r = await novelApi.enrich({ ...base(), line: text }); if (!on()) return; setRich(r); setAll(false); if (step !== "rich") setStep("rich"); });
@@ -70,7 +89,7 @@ export default function NovelCreate() {
   return (
     <>
       <Stage view="write" bg={w?.img ? imageSrc(w.img, 1280) : ""} top={<><button type="button" className="ib" aria-label="뒤로" onClick={back}><Icon k="back" /></button><div className="head"><b>새 이야기</b></div></>}>
-        <div className="write"><div className={`in ${["world", "cast"].includes(step) ? "wide" : ""}`}>
+        <div className="write"><div className={`in ${["world", "cast"].includes(step) ? "wide" : step === "pitch" ? "wide three" : ""}`}>
           <Steps />
           {step === "world" && <>
             <h2 tabIndex={-1}>어느 세계의 이야기인가요?</h2>
@@ -104,32 +123,36 @@ export default function NovelCreate() {
           </>}
           {step === "line" && <>
             <h2 tabIndex={-1}>{w.name}에 어떤 일이 벌어지나요?</h2>
-            <p className="lead">큰 사건 몇 개만 적어도 돼요. AI가 처음부터 끝까지 한 편의 이야기로 써 두고, 장마다 하나씩 열어 줘요.</p>
+            <p className="lead">큰 사건 몇 개만 적어도 돼요. AI가 4부짜리 장편으로 결말까지 써 두고, 장마다 하나씩 열어 줘요.</p>
             <label className="sr" htmlFor="nv-line">스토리 라인</label>
-            <textarea className="ta" id="nv-line" maxLength={2000} value={line} onChange={(e) => setLine(e.target.value)} placeholder="예: 축제를 앞두고 한 사람이 사라진다. 모두가 조금씩 거짓말을 하고 있다." />
+            <textarea className="ta" id="nv-line" readOnly={!!busy} maxLength={MAX_LINE} value={line} onChange={(e) => setLine(e.target.value)} placeholder="예: 축제를 앞두고 한 사람이 사라진다. 모두가 조금씩 거짓말을 하고 있다." />
             <div className="act2">
               <button type="button" className="btn p" disabled={!line.trim() || !!busy} onClick={() => enrich(line)}>{busy === "rich" ? <>살 붙이는 중<Busy /></> : "AI로 살 붙이기"}</button>
               <button type="button" className="btn s" disabled={!line.trim() || !!busy} onClick={() => make({ line })}>내 글 그대로 쓰기</button>
             </div>
             <div className="or"><p>떠오르는 게 없으면, 고른 인물들로 벌어질 만한 이야기를 골라 보세요.</p>
               <button type="button" className="btn s" disabled={!!busy} onClick={propose}>{busy === "pitch" ? <>인물들의 설정을 읽는 중<Busy /></> : "AI가 만든 이야기 3개 보기"}</button></div>
+            {(busy === "rich" || busy === "pitch") && <Waiting key={busy} kind={busy} />}
           </>}
           {step === "pitch" && <>
-            <h2 tabIndex={-1}>이 인물들로 벌어질 만한 이야기예요</h2>
-            <p className="lead">{busy === "rich" ? <>고른 이야기에 살을 붙이고 있어요<Busy /></> : "고른 뒤에도 고칠 수 있어요."}</p>
-            {pitches.map((p) => (
-              <button type="button" className="pitch" key={p.t} disabled={!!busy} onClick={() => { const t = `${p.t}. ${p.s}`; setLine(t); enrich(t); }}><b>{p.t}</b><em>{p.tag}</em><p>{p.s}</p><small>{p.why} 나온 이야기</small></button>))}
+            <h2 tabIndex={-1}>이 세계로 쓸 수 있는 장편이에요</h2>
+            <p className="lead">하나를 고르면 부마다 줄거리를 채워요. 결말은 가려 뒀고, 고른 뒤에도 고칠 수 있어요.</p>
+            {(busy === "rich" || busy === "pitch") && <Waiting key={busy} kind={busy} />}
+            <div className="pitches">{pitches.map((p, i) => (
+              <button type="button" className="pitch" key={p.t} aria-labelledby={`nv-p${i}`} aria-describedby={`nv-s${i}`} disabled={!!busy} onClick={() => { const t = toLine(p); setLine(t); enrich(t); }}><b id={`nv-p${i}`}>{p.t}</b><em>{p.tag}</em><p id={`nv-s${i}`}>{p.s}</p>{p.q && <span className="q">{p.q}</span>}<Parts list={p.parts} /><small>{p.why} 나온 이야기</small></button>))}</div>
             <button type="button" className="btn g" disabled={!!busy} onClick={propose}>{busy === "pitch" ? <>새로 떠올리는 중<Busy /></> : "다른 이야기 3개 더"}</button>
           </>}
           {step === "rich" && <>
             <h2 tabIndex={-1}>이런 이야기가 됐어요</h2>
-            <p className="lead">결말까지 써 뒀지만 여기서는 첫머리만 보여 드려요. 나머지는 이야기 안에서 열려요.</p>
+            <p className="lead">결말까지 짜 뒀지만 여기서는 첫머리와 큰 구성만 보여 드려요. 나머지는 이야기 안에서 열려요.</p>
+            {busy === "rich" && <Waiting kind="rich" />}
             <label className="f" htmlFor="nv-title">제목</label>
-            <input className="ti1" id="nv-title" maxLength={60} value={rich.title} onChange={(e) => setRich({ ...rich, title: e.target.value })} />
+            <input className="ti1" id="nv-title" readOnly={!!busy} maxLength={60} value={rich.title} onChange={(e) => setRich({ ...rich, title: e.target.value })} />
             <label className="f" htmlFor="nv-blurb">이야기의 첫머리</label>
-            <textarea className="ta" id="nv-blurb" maxLength={1000} style={{ minHeight: 124 }} value={rich.blurb} onChange={(e) => setRich({ ...rich, blurb: e.target.value })} />
-            <button type="button" className="btn g" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "전체 줄거리 접기" : "전체 줄거리 미리 보기"}</button>
-            {all && <><label className="sr" htmlFor="nv-rich">전체 줄거리</label><textarea className="ta" id="nv-rich" maxLength={2000} style={{ minHeight: 160 }} value={rich.rich} onChange={(e) => setRich({ ...rich, rich: e.target.value })} /></>}
+            <textarea className="ta" id="nv-blurb" readOnly={!!busy} maxLength={1000} style={{ minHeight: 172 }} value={rich.blurb} onChange={(e) => setRich({ ...rich, blurb: e.target.value })} />
+            {rich.teaser?.length > 0 && <><div className="f">전체 구성</div><div className="pitch still"><Parts list={rich.teaser} /></div></>}
+            <button type="button" className="btn g" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "전체 줄거리 접기" : "전체 줄거리 보고 고치기 (결말 포함)"}</button>
+            {all && <><label className="sr" htmlFor="nv-rich">전체 줄거리</label><textarea className="ta" id="nv-rich" readOnly={!!busy} maxLength={MAX_LINE} style={{ minHeight: 420 }} value={rich.rich} onChange={(e) => setRich({ ...rich, rich: e.target.value })} /></>}
             <div className="f">인물들이 바라는 것</div>
             <div className="wants">{cast.map((c) => <div className="pp" key={c.id}><Face cast={c} /><div><b>{c.name}</b><p>{rich.wants.find((x) => x.who === c.key)?.want || c.want}</p></div></div>)}</div>
             <div className="foot">

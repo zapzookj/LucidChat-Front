@@ -5,10 +5,23 @@ import { API_BASE_URL, refreshAccessToken } from "./refreshLock";
 const B = "/novels";
 const d = (p) => p.then((r) => r.data);
 
+/** 1분 넘게 걸리는 초안. 화면을 껐다 켜면 연결이 끊기므로 같은 번호로 다시 물어 쓰던 것을 이어받는다(서버가 10분 동안 갖고 있다). */
+async function draft(path, body) {
+  const ticket = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  for (let n = 1; ; n += 1) {
+    try {
+      return await d(api.post(`${B}/draft/${path}`, { ...body, ticket }));
+    } catch (e) {
+      if (e?.response || n > 3) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * n));
+    }
+  }
+}
+
 export const novelApi = {
   worlds: () => d(api.get(`${B}/worlds`)),
-  enrich: (body) => d(api.post(`${B}/draft/enrich`, body)),
-  pitches: (body) => d(api.post(`${B}/draft/pitches`, body)),
+  enrich: (body) => draft("enrich", body),
+  pitches: (body) => draft("pitches", body),
   list: () => d(api.get(B)),
   make: (body) => d(api.post(B, body)),
   get: (id) => d(api.get(`${B}/${id}`)),

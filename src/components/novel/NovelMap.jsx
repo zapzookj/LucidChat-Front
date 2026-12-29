@@ -347,9 +347,9 @@ function Making({ v }) {
     <>
       <div className="panel">
         <p className="when">{v.title}</p>
-        <h2>이야기를 끝까지 쓰고 있어요</h2>
-        <p className="pre" role="status">{v.made} / {v.total}장<Busy /></p>
-        <p className="here">다 쓰면 1장부터 열려요. 몇 분 걸리니 나갔다 와도 돼요.</p>
+        <h2>{v.made ? "이야기를 끝까지 쓰고 있어요" : "이야기의 설계도를 그리고 있어요"}</h2>
+        <p className="pre" role="status">{v.made ? `${v.made} / ${v.total}장` : `결말까지 ${v.total}장의 사건을 정하는 중`}<Busy /></p>
+        <p className="here">다 쓰면 1장부터 열려요. 10분쯤 걸리니 나갔다 와도 돼요.</p>
       </div>
       <div className="strip"><div className="track">
         {Array.from({ length: v.total }, (_, i) => (
