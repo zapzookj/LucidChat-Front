@@ -19,6 +19,7 @@ import { savePendingAction } from "./utils/postLogin";
 import { isLobby2Enabled, isPlaygroundTabEnabled } from "./pages/lobby2/flags";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import { isSimEnabled } from "./components/story-sim/flags";
+import { isNovelEnabled } from "./components/novel/flags";
 
 // [채팅 무대 1단계] 로비 밖 화면은 들어갈 때 불러온다 (aichat docs/70 M-4).
 //   채팅 두 화면은 로비가 뜬 뒤 한가할 때 미리 받아 두어, 방에 들어갈 때 빈 화면이 끼지 않게 한다.
@@ -40,6 +41,16 @@ const TheaterEndingCredits = lazy(() => import("./pages/TheaterEndingCredits"));
 const TheaterArchivePage = lazy(() => import("./pages/TheaterArchivePage"));
 const StudioPage = lazy(() => import("./pages/StudioPage"));
 const StudioWorldPage = lazy(() => import("./pages/StudioWorldPage"));
+
+// [이야기] 소설 한 편에 끼어드는 스토리 타임라인 — 스위치(?novel=1, 기본 꺼짐) 뒤 (aichat docs/76).
+const NOVEL = isNovelEnabled();
+const NovelShelf = lazy(() => import("./components/novel/NovelShelf"));
+const NovelCreate = lazy(() => import("./components/novel/NovelCreate"));
+const NovelMap = lazy(() => import("./components/novel/NovelMap"));
+const NovelPlay = lazy(() => import("./components/novel/NovelPlay"));
+/** 이야기·장면이 바뀌면 화면을 새로 띄운다 — 앞 이야기의 상태가 섞이지 않게. */
+function NovelMapRoute() { const { id } = useParams(); return <NovelMap key={id} />; }
+function NovelPlayRoute() { const { sid } = useParams(); return <NovelPlay key={sid} />; }
 
 // [로비 개편 R3] 새 로비 — 스위치(?lobby=1, 기본 꺼짐) 뒤. 켰을 때만 조각을 받는다(aichat docs/71).
 const LOBBY2 = isLobby2Enabled();
@@ -190,6 +201,12 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          {/* [이야기] 셸 밖 전체 화면 */}
+          {NOVEL && <Route path="/novel" element={<ProtectedRoute><NovelShelf /></ProtectedRoute>} />}
+          {NOVEL && <Route path="/novel/new" element={<ProtectedRoute><NovelCreate /></ProtectedRoute>} />}
+          {NOVEL && <Route path="/novel/:id" element={<ProtectedRoute><NovelMapRoute /></ProtectedRoute>} />}
+          {NOVEL && <Route path="/novel/:id/scene/:sid" element={<ProtectedRoute><NovelPlayRoute /></ProtectedRoute>} />}
 
           {/* [World Builder v1] UGC 세계관 빌더 — 풀스크린 위저드 (셸 밖) */}
           <Route

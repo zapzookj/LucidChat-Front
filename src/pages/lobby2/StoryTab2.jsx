@@ -4,6 +4,7 @@ import { AnimatePresence, motion as Motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, BookOpen, Globe2, RotateCcw, Theater, Users } from "lucide-react";
 import api from "../../api/axios";
 import { fetchWorld as fetchTheaterWorld, fetchWorlds as fetchTheaterWorlds } from "../../api/TheaterLobbyApi";
+import NovelEntry from "../../components/novel/NovelEntry";
 import StoryCreateFlow from "../../components/story-v2/StoryCreateFlow";
 import TheaterCreateFlow from "../../components/theater/TheaterCreateFlow";
 import { sfx } from "../../utils/sfx";
@@ -131,6 +132,7 @@ export default function StoryTab2() {
   return (
     <Container>
       <PageHead title="스토리" desc="내가 주인공이 되는 이야기부터, 캐릭터들의 삶을 지켜보는 극장까지. 머물고 싶은 세계를 골라 보세요." />
+      <NovelEntry guest={guest} onGuest={() => guardGuest("이야기를 시작하려면 로그인이 필요해요")} />
 
       {loading && (
         <div className="mt-7 grid grid-cols-1 gap-5 lg:grid-cols-2">
