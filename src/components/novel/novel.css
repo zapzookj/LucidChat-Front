@@ -334,7 +334,16 @@
 .nv .wcard small{font-size:13px;line-height:1.45;color:var(--lc-tx1);margin-top:4px}
 .nv .wcard.new{align-items:center;justify-content:center;text-align:center;gap:8px;border-style:dashed;border-color:var(--lc-accent);background:rgb(12 15 26 / .6)}
 .nv .wcard.new::before{display:none}
-.nv .whos.big{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));margin-top:16px}
+.nv .whos.big{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));margin-top:16px}
+/* 인물 한 명 — 왼쪽은 고르기, 오른쪽은 주연·조연(다시 누르면 AI에게 맡긴다) */
+.nv .pk{display:flex;align-items:center;border-radius:12px;border:1px solid var(--lc-line);padding:1px 7px 1px 1px}
+.nv .pk.on{border:2px solid var(--lc-accent);padding:0 6px 0 0}
+.nv .pk .nm,.nv .pk .nm.on{flex:1;min-width:0;border:0;padding:6px 10px;text-align:left}
+.nv .pk .nm>span:last-child{min-width:0}
+.nv .pk .nm small{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nv .pk .pt{display:flex;flex:none;gap:4px}
+.nv .pk .pt button{display:block;text-align:center;min-width:46px;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--lc-line);font-size:13px;font-weight:600;color:var(--lc-tx1)}
+.nv .pk .pt button.on{background:var(--lc-accent);color:var(--lc-accent-ink);border-color:transparent;padding:0 8px}
 .nv.vp-m .whos.big{grid-template-columns:1fr}
 .nv .ti1{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--lc-line-strong);background:rgb(12 15 26 / .6);padding:0 16px;font-size:14.5px}
 .nv .box .mine{display:block;font-size:15.5px;line-height:1.6;color:var(--lc-accent)}

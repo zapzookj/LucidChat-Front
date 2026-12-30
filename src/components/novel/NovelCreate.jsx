@@ -5,7 +5,8 @@ import { imageSrc } from "../../design/image";
 import { Busy, Face, Icon, Stage, Toast } from "./NovelUi";
 
 /** [이야기 · docs/76] 새 이야기 — 세계관 → 인물 → 스토리 라인(직접 쓰기 · AI로 살 붙이기 · AI 제안 3개). */
-const MAX_CAST = 6;
+const MAX_CAST = 15; // 서버(NovelCastingService.MAX_CAST)와 같은 값
+const PARTS = [["LEAD", "주연"], ["SUPPORT", "조연"]]; // 고르지 않은 인물은 AI가 정한다
 const MAX_LINE = 6000; // 서버(NovelService.MAX_LINE)와 같은 값
 
 /** 고른 기획을 스토리 라인 글로 옮긴다 — 살 붙이기가 이 뼈대를 그대로 따른다. */
@@ -35,6 +36,7 @@ export default function NovelCreate() {
   const [worlds, setWorlds] = useState(null);
   const [w, setW] = useState(d0.w || null);
   const [ids, setIds] = useState(d0.ids || []);
+  const [parts, setParts] = useState(d0.parts || {}); // 캐릭터 id → LEAD | SUPPORT
   const [me, setMe] = useState(d0.me || "");
   const [line, setLine] = useState(d0.line || "");
   const [rich, setRich] = useState(d0.rich || null);
@@ -57,11 +59,14 @@ export default function NovelCreate() {
   // 기다리던 화면을 떠나면 그 요청은 잊는다
   useEffect(() => () => { seq.current += 1; setBusy(""); }, [loc.key]);
   useEffect(() => {
-    try { window.sessionStorage.setItem(DRAFT, JSON.stringify({ w, ids, me, line, rich, pitches })); } catch { /* 저장 못 해도 화면은 돈다 */ }
-  }, [w, ids, me, line, rich, pitches]);
+    try { window.sessionStorage.setItem(DRAFT, JSON.stringify({ w, ids, parts, me, line, rich, pitches })); } catch { /* 저장 못 해도 화면은 돈다 */ }
+  }, [w, ids, parts, me, line, rich, pitches]);
 
   const cast = w ? w.cast.filter((c) => ids.includes(c.id)) : [];
-  const base = () => ({ worldKind: w.kind, worldRef: w.ref, characterIds: ids, meName: me.trim() });
+  const recast = () => { setRich(null); setPitches(null); }; // 인물이나 비중이 바뀌면 전에 짠 줄거리는 맞지 않는다
+  const count = (p) => cast.filter((c) => parts[c.id] === p).length;
+  const free = cast.length - count("LEAD") - count("SUPPORT");
+  const base = () => ({ worldKind: w.kind, worldRef: w.ref, characterIds: ids, parts: Object.fromEntries(cast.filter((c) => parts[c.id]).map((c) => [c.id, parts[c.id]])), meName: me.trim() });
   const act = async (name, fn) => {
     if (busy) return;
     const my = ++seq.current;
@@ -100,7 +105,7 @@ export default function NovelCreate() {
             <div className="grid">{worlds?.map((x) => (
               <button type="button" className="wcard" key={`${x.kind}-${x.ref}`} style={x.img ? { backgroundImage: `url("${imageSrc(x.img, 480)}")` } : undefined}
                 onClick={() => {
-                  if (w?.kind !== x.kind || w?.ref !== x.ref) { setIds(x.cast.slice(0, MAX_CAST).map((c) => c.id)); setRich(null); setPitches(null); }
+                  if (w?.kind !== x.kind || w?.ref !== x.ref) { setIds(x.cast.slice(0, MAX_CAST).map((c) => c.id)); setParts({}); setRich(null); setPitches(null); }
                   setW(x);
                   setStep("cast");
                 }}>
@@ -110,13 +115,19 @@ export default function NovelCreate() {
           </>}
           {step === "cast" && <>
             <h2 tabIndex={-1}>누가 나오나요?</h2>
-            <p className="lead">{w.cast.length > MAX_CAST ? `${MAX_CAST}명까지 고를 수 있어요. ` : ""}고른 인물은 내가 없는 곳에서도 저마다의 이유로 움직여요.</p>
+            <p className="lead">{w.cast.length > MAX_CAST ? `${MAX_CAST}명까지 고를 수 있어요. ` : ""}고른 인물은 내가 없는 곳에서도 저마다의 이유로 움직여요. 주연과 조연은 정하고 싶은 인물만 정하면 돼요. 나머지는 AI가 줄거리에 맞춰 정해요.</p>
             <div className="whos big" role="group" aria-label="인물">{w.cast.map((c) => { const on = ids.includes(c.id); return (
-              <button type="button" key={c.id} className={on ? "on" : ""} aria-pressed={on} disabled={!on && ids.length >= MAX_CAST}
-                onClick={() => setIds((l) => (on ? l.filter((x) => x !== c.id) : [...l, c.id]))}>
-                <Face cast={c} /><span><b>{c.name}</b><small>{c.role}</small></span>
-              </button>); })}
+              <div key={c.id} className={`pk ${on ? "on" : ""}`}>
+                <button type="button" className="nm" aria-pressed={on} disabled={!on && ids.length >= MAX_CAST}
+                  onClick={() => { recast(); setIds((l) => (on ? l.filter((x) => x !== c.id) : [...l, c.id])); }}>
+                  <Face cast={c} /><span><b>{c.name}</b><small>{c.role}</small></span>
+                </button>
+                {on && <span className="pt" role="group" aria-label={`${c.name}의 비중`}>{PARTS.map(([k, t]) => (
+                  <button type="button" key={k} className={parts[c.id] === k ? "on" : ""} aria-pressed={parts[c.id] === k}
+                    onClick={() => { recast(); setParts((p) => ({ ...p, [c.id]: p[c.id] === k ? undefined : k })); }}>{t}</button>))}</span>}
+              </div>); })}
             </div>
+            <p className="note" role="status">{cast.length}명 골랐어요{count("LEAD") > 0 && ` · 주연 ${count("LEAD")}명`}{count("SUPPORT") > 0 && ` · 조연 ${count("SUPPORT")}명`}{free > 0 && free < cast.length && ` · 나머지 ${free}명은 AI가 정해요`}{free > 0 && free === cast.length && " · 주연과 조연은 AI가 정해요"}</p>
             <label className="f" htmlFor="nv-me">이야기 속 내 이름 (선택)</label>
             <input className="ti1" id="nv-me" maxLength={30} value={me} placeholder="비워 두면 닉네임을 써요" onChange={(e) => setMe(e.target.value)} style={{ maxWidth: 360 }} />
             <div className="foot"><button type="button" className="btn p" disabled={!ids.length} onClick={() => setStep("line")}>다음</button></div>
