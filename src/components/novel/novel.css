@@ -65,6 +65,15 @@
 .nv label.f,.nv .f{display:block;font-size:14px;font-weight:700;margin:18px 0 8px}
 .nv .ta{width:100%;min-height:96px;resize:vertical;border-radius:12px;border:1px solid var(--lc-line-strong);background:rgb(12 15 26 / .6);padding:14px 16px;font-size:14.5px;line-height:1.65}
 .nv .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.nv .ta.short{min-height:76px}
+.nv .ta.fit,.nv .ta.short{field-sizing:content;resize:none}
+.nv .tones{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 20px}
+.nv .tones button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--lc-line);font-size:13.5px;color:var(--lc-tx1)}
+.nv .tones button:hover{border-color:var(--lc-line-strong);color:var(--lc-tx0)}
+.nv .tones .on{border-color:var(--lc-accent);color:var(--lc-tx0)}
+.nv .tones button:disabled{opacity:.45}
+.nv .vers{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:6px 6px 6px 16px;border-radius:12px;border:1px solid var(--lc-line);background:rgb(12 15 26 / .62)}
+.nv .vers p{flex:1 1 240px;font-size:14.5px;line-height:1.55;padding:6px 0}
 .nv .write{position:absolute;inset:0;z-index:5;overflow:auto;padding:84px 40px 32px}
 .nv.vp-m .write{padding:66px 18px 28px}
 .nv .write .in{width:min(580px,100%)}
@@ -89,6 +98,7 @@
 .nv.vp-d .pitches .pitch{display:flex;flex-direction:column;margin-bottom:0}
 .nv.vp-d .pitches .pitch em{margin:4px 0 6px}
 }
+.nv .pitch.on{border-color:var(--lc-accent);box-shadow:0 0 0 1px var(--lc-accent)}
 .nv .pitch.still{cursor:default}
 .nv .pitch.still:hover{border-color:var(--lc-line);background:rgb(12 15 26 / .62)}
 .nv .pitch.still .parts{margin-top:0;padding-top:0;border-top:0}
