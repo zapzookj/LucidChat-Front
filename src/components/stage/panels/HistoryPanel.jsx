@@ -113,11 +113,15 @@ export default function HistoryPanel({
   };
 
   // 말풍선마다 한 줄씩 차지하지 않게 이름 줄 오른쪽에 작게 둔다.
-  const replayHint = (
+  const replayHint = !onReplay ? null : (
     <span className="ml-auto pl-3 inline-flex items-center gap-1 whitespace-nowrap text-st-meta text-stage-tx2">
       <Play size={11} aria-hidden="true" />다시 보기
     </span>
   );
+  // 다시 보기가 없는 화면(이야기)에서는 누를 수 없는 말풍선이 된다.
+  const Bubble = onReplay ? "button" : "div";
+  const hover = (c) => (onReplay ? c : "");
+  const replayProps = (idx) => (onReplay ? { type: "button", onClick: () => onReplay(idx) } : {});
   const bubbleBase =
     "block max-w-[86%] text-left rounded-st-2 border px-3.5 py-2.5 text-st-ui leading-relaxed transition-colors " +
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent";
@@ -161,15 +165,14 @@ export default function HistoryPanel({
           if (msg.role === "SYSTEM") {
             row = (
               <div className="flex items-center justify-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onReplay?.(idx)}
-                  aria-label={`${msg.cleanContent} — 이 장면 다시 보기`}
-                  className="min-h-st-tap inline-flex items-center gap-2 rounded-full border border-stage-line bg-white/[0.05] px-4 py-2 text-left text-st-meta text-stage-tx1 transition-colors hover:bg-white/[0.09] focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent"
+                <Bubble
+                  {...replayProps(idx)}
+                  aria-label={onReplay ? `${msg.cleanContent} — 이 장면 다시 보기` : undefined}
+                  className={`min-h-st-tap inline-flex items-center gap-2 ${onReplay ? "rounded-full" : "rounded-st-2"} border border-stage-line bg-white/[0.05] px-4 py-2 text-left text-st-meta text-stage-tx1 transition-colors ${hover("hover:bg-white/[0.09]")} focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent`}
                 >
                   <Sparkles size={14} aria-hidden="true" className="flex-none text-stage-warn" />
                   <span>{msg.cleanContent}</span>
-                </button>
+                </Bubble>
                 {msg.logId && onDelete ? <IconButton icon={Trash2} label="이 나레이션 삭제" tone="solid" onClick={() => onDelete(msg.logId, msg.role)} className="border-transparent bg-transparent" /> : null}
               </div>
             );
@@ -181,10 +184,9 @@ export default function HistoryPanel({
             const actions = !!msg.logId && lastOfRole;
             row = (
               <div className={`flex flex-col ${me ? "items-end" : "items-start"}`}>
-                <button
-                  type="button"
-                  onClick={() => onReplay?.(idx)}
-                  className={`${bubbleBase} ${me ? "border-stage-accent/50 bg-stage-accent/[0.12] text-stage-tx0 hover:bg-stage-accent/[0.18]" : "border-stage-line bg-white/[0.05] text-stage-tx0 hover:bg-white/[0.09]"}`}
+                <Bubble
+                  {...replayProps(idx)}
+                  className={`${bubbleBase} ${me ? "border-stage-accent/50 bg-stage-accent/[0.12] text-stage-tx0 " + hover("hover:bg-stage-accent/[0.18]") : "border-stage-line bg-white/[0.05] text-stage-tx0 " + hover("hover:bg-white/[0.09]")}`}
                   style={me ? undefined : { borderLeft: `3px solid ${npc ? "#f2a3ad" : accentOf ? accentOf(msg) : accent}` }}
                 >
                   <span className="flex items-center mb-0.5">
@@ -192,7 +194,7 @@ export default function HistoryPanel({
                     {replayHint}
                   </span>
                   <Rich text={msg.cleanContent} />
-                </button>
+                </Bubble>
 
                 {msg.role === "ASSISTANT" && msg.hasInnerThought ? (
                   msg.thoughtUnlocked && msg.innerThought ? (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { isImageReady, preloadImage } from "../../design/image";
-import { faceImg, markBroken, spriteImg } from "./novelKit";
+import { preloadImage } from "../../design/image";
+import { faceImg, markBroken } from "./novelKit";
 import { useMobile } from "./useMobile";
 import "./novel.css";
 
@@ -33,40 +33,31 @@ export function Face({ cast, name }) {
 }
 
 
-/** 두 장을 번갈아 쓰는 교차 — 다음 그림을 다 받은 뒤에만 바꾼다. owner(인물)가 바뀌면 받는 동안 앞 그림을 남기지 않는다. */
-function useCross(url, owner) {
-  const shown = useRef(owner);
+/** 두 장을 번갈아 쓰는 교차 — 다음 그림을 다 받은 뒤에만 바꾼다. */
+function useCross(url) {
   const [s, set] = useState({ on: 0, u: ["", ""] });
   useEffect(() => {
     let live = true;
     const show = (u) => live && set((p) => (p.u[p.on] === u ? p : { on: 1 - p.on, u: p.on ? [u, p.u[1]] : [p.u[0], u] }));
-    if (!url || (shown.current !== owner && !isImageReady(url))) Promise.resolve().then(() => show(""));
-    shown.current = owner;
+    if (!url) Promise.resolve().then(() => show(""));
     if (url) preloadImage(url).then((ok) => { if (ok) show(url); else markBroken(url); });
     return () => { live = false; };
-  }, [url, owner]);
+  }, [url]);
   return s;
 }
 
 /**
- * 화면 하나 = 배경 + 인물(그림이 없으면 글자 도장) + 위 줄 + 내용.
- * view: map | play | write
+ * 화면 하나 = 배경 + 위 줄 + 내용. 채팅은 본편 무대(components/stage)를 쓴다.
+ * view: enter | write
  */
-export function Stage({ view, bg, dim, cast, castName, emo, time, top, sheetOpen, children }) {
+export function Stage({ view, bg, dim, top, sheetOpen, children }) {
   const mobile = useMobile();
   const back = useCross(bg);
-  const sprite = useCross(cast?.img ? spriteImg(cast, emo) : "", cast?.key);
-  const light = time === "night" ? "brightness(.84) saturate(.92)" : time === "sunset" ? "brightness(.95) sepia(.12)" : undefined;
-  const seal = !cast?.img && (cast?.seal || castName?.[0]);
   return (
-    <div className={`nv v-${view} ${mobile ? "vp-m" : "vp-d"} ${cast?.img ? "" : "quiet"}`}>
+    <div className={`nv v-${view} ${mobile ? "vp-m" : "vp-d"}`}>
       {[0, 1].map((i) => (
         <div key={i} className={`bg ${back.on === i ? "" : "off"} ${back.u[i] ? "" : "none"} ${dim ? "dim" : ""}`} style={back.u[i] ? { backgroundImage: `url("${back.u[i]}")` } : undefined} />
       ))}
-      <div className="cast" style={{ filter: light }}>
-        {[0, 1].map((i) => sprite.u[i] && <img key={i} src={sprite.u[i]} alt="" className={sprite.on === i ? "" : "off"} />)}
-      </div>
-      {seal && <div className="sealbig" aria-hidden="true">{seal}</div>}
       <div className="scrim" />
       <div className="top" inert={sheetOpen}>{top}</div>
       <div inert={sheetOpen}>{children}</div>

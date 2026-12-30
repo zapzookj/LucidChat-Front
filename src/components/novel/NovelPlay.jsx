@@ -1,42 +1,59 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Flag } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { novelApi, novelError, novelTurn } from "../../api/novelApi";
-import { Busy, Icon, Sheet, SheetTitle, Stage, Toast } from "./NovelUi";
+import useDeviceProfile from "../../hooks/useDeviceProfile";
+import { NORMAL_AXES } from "../../utils/relationNarrative";
+import BackgroundDisplay from "../BackgroundDisplay";
+import CharacterDisplay from "../CharacterDisplay";
+import EntryPreparation from "../experience/EntryPreparation";
+import { StageTint, useEmotionPerformance } from "../stage/cast";
+import { StageDialogue } from "../stage/dialogue";
+import { HeroinePanel, HistoryPanel, RelationPanel, heroineHex } from "../stage/panels";
+import { MenuSheet, TopBar } from "../stage/system";
+import { Button } from "../stage/ui";
+import { stageFootVariant } from "../stage/flags";
+import { Busy, Sheet, SheetTitle, Toast } from "./NovelUi";
 import { By, Ring } from "./NovelWho";
-import { useMobile } from "./useMobile";
-import { LogLines } from "./NovelSheets";
-import { WEIGHTS, asCast, beatName, byName, byText, leaveNote, placeDim, placeImg, shortName, toPages, useImages } from "./novelKit";
+import { WEIGHTS, asCast, beatName, byName, byText, faceImg, leaveNote, placeDim, placeImg, shortName, standing, toPages, useImages, useProbe } from "./novelKit";
 
 const LucidStore = lazy(() => import("../LucidStore"));
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const calm = () => window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+const LEAD = [];
 
 /**
- * [이야기 · docs/76] 장면 — 지문과 대사가 한 쪽씩 넘어가고, 다 읽으면 선택지와 입력칸이 열린다.
+ * [이야기 · docs/76] 장면 — 화면은 스토리 모드의 무대 부품(components/stage)이고, 여기서는 장면 끝내기 · 남기기처럼 작품에만 있는 것을 얹는다.
+ * 지문과 대사가 한 쪽씩 넘어가고, 다 읽으면 선택지와 입력칸이 열린다.
  * 한 턴은 화면이 떠나도 서버가 끝까지 저장한다. 그래서 연결이 끊기면 다시 보내지 않고, 저장된 것을 먼저 읽는다.
  */
 export default function NovelPlay() {
   const { id, sid } = useParams();
   const nav = useNavigate();
   const inside = !!useLocation().state?.in;
-  const mobile = useMobile();
+  const mobile = useDeviceProfile().isMobile;
   const { user, refreshUser } = useAuth();
   useImages();
   const [v, setV] = useState(null);
   const [s, setS] = useState(null);
   const [err, setErr] = useState("");
-  const [live, setLive] = useState(null); // { said, beats, done } — 지금 받고 있는 턴
+  const [live, setLive] = useState(null); // { said, beats, done, gains } — 지금 받고 있는 턴
   const [holding, setHolding] = useState(false); // 앞서 보낸 턴이 서버에서 끝나기를 기다리는 중
   const [page, setPage] = useState(0);
-  const [text, setText] = useState("");
+  const [draft, setDraft] = useState(null); // 보내지 못한 말
+  const [typed, setTyped] = useState(null); // 다 찍힌 글. 찍는 중이면 null
+  const [panel, setPanel] = useState(null); // menu | log | people | 인물 key
+  const [seenRel, setSeenRel] = useState(null); // 닫히는 동안에도 보던 인물을 남긴다
   const [sheet, setSheetRaw] = useState(null);
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
   const [store, setStore] = useState(false);
   const alive = useRef(true);
   const running = useRef(false);
-  const boxRef = useRef(null);
+  const logEnd = useRef(null);
+  const fresh = useRef(refreshUser);
+  useEffect(() => { fresh.current = refreshUser; }, [refreshUser]);
+  useEffect(() => { fresh.current?.(); }, []); // 에너지는 다른 화면에서 이미 썼을 수 있다
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   /** 지도로 — 지도에서 들어왔으면 한 칸 되돌아간다. note = 어느 장면이었나 { sel | done } */
@@ -46,14 +63,17 @@ export default function NovelPlay() {
 
   /** 저장된 장면을 읽는다. 턴이 아직 돌고 있으면 끝날 때까지 기다린다. */
   const settle = useCallback(async () => {
-    let sc = await novelApi.scene(sid);
-    for (let i = 0; sc.busy && i < 60 && alive.current; i++) {
-      setHolding(true);
-      await wait(1500);
-      sc = await novelApi.scene(sid);
+    try {
+      let sc = await novelApi.scene(sid);
+      for (let i = 0; sc.busy && i < 60 && alive.current; i++) {
+        setHolding(true);
+        await wait(1500);
+        sc = await novelApi.scene(sid);
+      }
+      return sc;
+    } finally {
+      if (alive.current) setHolding(false);
     }
-    if (alive.current) setHolding(false);
-    return sc;
   }, [sid]);
 
   const run = useCallback(async (said, count, turn) => {
@@ -65,8 +85,9 @@ export default function NovelPlay() {
     try {
       const done = await novelTurn(sid, said, turn, (b) => alive.current && setLive((l) => l && { ...l, beats: [...l.beats, b] }));
       if (!alive.current) return;
-      setLive((l) => l && { ...l, done: true });
-      setS((p) => ({ ...p, turn: done.turn, settled: done.settled, choices: done.choices, result: null }));
+      setLive((l) => l && { ...l, done: true, gains: done.gains });
+      setS((p) => ({ ...p, turn: done.turn, settled: done.settled, choices: done.choices, bonds: done.bonds, result: null }));
+      if (said) fresh.current?.();
     } catch (e) {
       if (!alive.current) return;
       setLive(null);
@@ -75,12 +96,13 @@ export default function NovelPlay() {
       if (sc) setS(sc);
       if (sc && sc.messages.length > count) { // 끊겼지만 저장은 됐다(또는 다른 창에서 이어졌다)
         const mine = sc.messages.filter((m) => m.role === "me").pop()?.text === said;
-        if (said && !mine) { setText(said); say(novelError(e)); }
+        if (said && !mine) { setDraft({ text: said }); say(novelError(e)); }
         setPage(0);
         return;
       }
       if (!said) { setErr(novelError(e, "장면을 열지 못했어요.")); return; }
-      setText(said);
+      setDraft({ text: said });
+      fresh.current?.();
       if (e?.status === 402) setSheet({ k: "energy" });
       else say(novelError(e, "이야기를 잇지 못했어요. 한 번 더 보내 주세요."));
     } finally {
@@ -113,10 +135,13 @@ export default function NovelPlay() {
   const pages = useMemo(() => (live ? toPages(live.beats, live.done) : toPages(lastAi?.beats, true)), [live, lastAi]);
   const at = live ? page : Math.max(page, pages.length - 1); // 다시 들어온 장면은 마지막 쪽부터
   const cur = pages[at];
-  const typer = useTyper(`${s?.messages.length}-${at}-${cur ? 1 : 0}`, cur?.sp || "");
   const ended = !live || live.done;
   const last = ended && at >= pages.length - 1;
-  const ready = last && !typer.on && !holding && !!cur;
+  // 쪽이 그대로면 같은 객체여야 글자를 처음부터 다시 찍지 않는다
+  const nth = `${s?.messages.length}-${at}`, sp = cur?.sp || "", na = cur?.na || "";
+  const scene = useMemo(() => (sp || na ? { nth, isEvent: !sp, dialogue: sp, narration: na } : null), [nth, sp, na]);
+  const free = last && !holding && !!cur; // 말을 건넬 수 있다. 글자가 아직 찍히는 중이어도 된다
+  const ready = free && typed !== null;
 
   const key = s ? (s.kind === "SIDE" ? `s${s.id}` : s.episodeKey) : null;
   const leave = () => toMap({ sel: key });
@@ -135,75 +160,148 @@ export default function NovelPlay() {
   const keep = () => act(async () => { await novelApi.keep(sid); if (alive.current) toMap({ done: key }); });
   const drop = () => act(async () => { await novelApi.drop(sid); if (alive.current) toMap({ sel: key }); });
 
-  if (!s || !v) {
-    return (
-      <Stage view="play" top={<><button type="button" className="pill" onClick={() => nav(`/novel/${id}`)}><Icon k="back" />지도</button><div className="head" /></>}>
-        <div className="play"><div className="talk"><div className="box">
-          {err ? <><span className="na only">{err}</span><button type="button" className="btn s" style={{ marginTop: 10 }} onClick={open}>다시 해 보기</button></> : <Busy />}
-        </div></div></div>
-      </Stage>
-    );
-  }
+  const castOf = (k) => v?.cast.find((c) => c.key === k);
+  // 받아 둔 턴까지 합친 기록
+  const log = useMemo(() => [...(s?.messages || []), ...(live ? [...(live.said ? [{ role: "me", text: live.said }] : []), { role: "ai", beats: live.beats, bonds: live.gains }] : [])], [s, live]);
+  const by = s?.by, mineKey = asCast(by) ? by.key.slice(2) : null;
+  const ep = s?.kind === "EPISODE" ? v?.chapters[s.chapter - 1]?.episodes.find((e) => e.key === s.episodeKey) : null;
+  const others = !v || !s ? LEAD : (ep ? ep.who : [s.who]).filter((k) => k && k !== mineKey).map(castOf).filter(Boolean);
+  // 말하는 사람. 지문만 있는 쪽과 기다리는 동안에는 앞서 말한 등장인물이 남는다(아직 읽지 않은 쪽의 사람은 보지 않는다)
+  const spoke = cur?.sp ? cur : pages.slice(0, at).findLast((p) => p.sp && p.who) || (s?.messages || []).flatMap((m) => (m === lastAi && !live ? [] : m.beats || [])).findLast((b) => b.k === "s" && b.who);
+  const speaker = spoke ? castOf(spoke.who) : castOf(s?.who === mineKey ? null : s?.who) || others[0];
+  const speakerName = spoke ? beatName(spoke) : shortName(speaker?.name);
+  const emo = (cur?.sp ? cur.emo : spoke?.emo) || "neutral";
+  const sprite = standing(speaker, emo);
+  const bg = v && s ? placeImg(v.places.find((p) => p.key === s.place), s.time, 1920) : "";
+  // 곧 나올 표정까지 받아 보고, 없는 그림은 평온으로 대신한다
+  useProbe([bg, sprite?.url, ...pages.slice(at + 1, at + 4).map((p) => p.who && standing(castOf(p.who), p.emo)?.url)]);
+  const perf = useEmotionPerformance({ emotion: emo.toUpperCase(), mode: sprite ? "full" : "off" });
+  // 이 턴에 움직인 사이. 끝까지 읽었을 때 보인다
+  const gains = live?.gains;
+  const changes = useMemo(() => (last && gains?.length ? gains.flatMap((g) => NORMAL_AXES.filter((a) => g[a.key]).map((a) => ({ key: a.key, value: g[a.key], name: shortName(v?.cast.find((c) => c.key === g.who)?.name) }))) : null), [last, gains, v]);
+
+  // 지난 대화는 방금 한 말부터 보인다
+  useEffect(() => { if (panel === "log") logEnd.current?.scrollIntoView(); }, [panel]);
+  // 보내고 나면 입력칸이 사라져 초점이 갈 곳을 잃는다. 읽을 차례면 '다음'으로, 말할 차례면 입력칸으로 돌려준다
+  useEffect(() => {
+    if (mobile || document.activeElement !== document.body) return;
+    document.querySelector("[data-stage=dialogue-next], [data-stage=dialogue-body] input")?.focus({ preventScroll: true });
+  }, [mobile, at, typed, ended, pages.length]);
+
+  if (!s || !v || err) return <EntryPreparation error={err} onRetry={open} onLeave={() => nav(`/novel/${id}`, { replace: true })} leaveLabel="지도로" />;
 
   const full = s.turn >= s.maxTurns;
-  // 받아 둔 턴까지 합친 기록
-  const log = [...s.messages, ...(live ? [...(live.said ? [{ role: "me", text: live.said }] : []), { role: "ai", beats: live.beats }] : [])];
   const send = (t) => {
     const x = t.trim();
-    if (!x || !ready || full) return;
-    setText("");
+    if (!x || !free || full || running.current) { if (x) setDraft({ text: x }); return; }
     setS((p) => ({ ...p, messages: log }));
-    if (document.activeElement?.id !== "nv-say") boxRef.current?.focus({ preventScroll: true });
     run(x, log.length, s.turn);
   };
-  const cast = v.cast.find((c) => c.key === (cur?.who || (cur?.sp ? "" : s.who)));
   const place = v.places.find((p) => p.key === s.place);
-  const tap = () => { if (typer.on) typer.finish(); else if (!last && at < pages.length - 1) setPage(at + 1); };
   const settled = s.settled && ready && s.turn > 0; // 한마디도 안 한 장면은 끝낼 수 없다
-  const by = s.by, mineKey = asCast(by) ? by.key.slice(2) : null;
-  const ep = s.kind === "EPISODE" ? v.chapters[s.chapter - 1]?.episodes.find((e) => e.key === s.episodeKey) : null;
   // 그림이 없는 인물들은 글자 도장으로 자리를 보인다. 그림이 있으면 말하는 사람을 크게 세운다
-  const others = (ep ? ep.who : [s.who]).filter((k) => k && k !== mineKey).map((k) => v.cast.find((c) => c.key === k)).filter(Boolean);
   const ring = !!by && others.length > 0 && others.every((c) => !c.img);
+  const seal = !ring && !sprite && (cur?.sp || speaker) && (speaker?.seal || speakerName?.[0]);
+
+  // 사이 — 이 장면의 사람들 먼저, 그다음 이미 사이가 있는 사람들
+  const bondOf = (k) => s.bonds?.find((x) => x.who === k);
+  const people = !s.bonds ? [] : [...others, ...s.bonds.map((x) => castOf(x.who)).filter((c) => c && !others.includes(c))]
+    .map((c) => ({ characterId: c.key, name: shortName(c.name), profileImageUrl: faceImg(c), dynamicRelationTag: bondOf(c.key)?.tag, stats: bondOf(c.key) || {} }));
+  const isPerson = people.some((p) => p.characterId === panel);
+  if (isPerson && seenRel !== panel) setSeenRel(panel);
+  const rel = people.find((p) => p.characterId === (isPerson ? panel : seenRel));
+  // 방금 턴이 움직이기 전의 값 — '이만큼 올랐어요'가 화면의 칩과 같은 턴을 말한다
+  const step = log.findLast((m) => m.role === "ai")?.bonds?.find((g) => g.who === rel?.characterId);
+  const before = rel && Object.fromEntries(NORMAL_AXES.map((a) => [a.key, (rel.stats[a.key] || 0) - (step?.[a.key] || 0)]));
+  const mine = !!by && (mineKey || !v.me?.hero) && byText(by);
+
+  // 아직 읽지 않은 쪽은 지난 대화에도 없다
+  const history = log.flatMap((m, i) => {
+    if (m.role === "me") return [{ role: "USER", cleanContent: m.text }];
+    const now = i === log.length - 1 && !last;
+    const l = (now ? pages.slice(0, at + 1) : toPages(m.beats, true)).map((p) => (p.sp ? { role: p.who ? "ASSISTANT" : "NPC", speaker: beatName(p), who: p.who, cleanContent: p.na ? `*${p.na}*\n${p.sp}` : p.sp } : { role: "SYSTEM", cleanContent: p.na }));
+    const d = (m.bonds || []).map((g) => ({ characterName: shortName(castOf(g.who)?.name), changes: Object.fromEntries(NORMAL_AXES.map((a) => [a.key, g[a.key]])) }));
+    if (d.length && l.length && !now) l[l.length - 1].statDeltas = d;
+    return l;
+  });
+  const finishButton = <Button variant="primary" block icon={Flag} disabled={busy} onClick={finish}>여기서 장면 끝내기</Button>;
 
   return (
     <>
-      <Stage view="play" bg={placeImg(place, s.time, 1920)} dim={placeDim(place, s.time)} time={s.time} cast={ring ? undefined : cast} castName={!ring && cur?.sp ? cur.name : ""} emo={cur?.emo} sheetOpen={!!sheet}
-        top={<>
-          <button type="button" className="pill" aria-label="지도로 돌아가기" onClick={() => (log.length ? setSheet({ k: "exit" }) : leave())}><Icon k="back" />{!mobile && "지도"}</button>
-          <div className="head"><b>{s.title}</b><small>{s.kind === "SIDE" ? `${s.chapter}장과 ${s.chapter + 1}장 사이` : `${s.chapter}장`} · {s.spot || place?.name}</small></div>
-          {by && <button type="button" className="role" onClick={() => setSheet({ k: "who" })}>{mineKey || s.kind === "SIDE" ? byName(by) : mobile ? WEIGHTS[by.weight] : byText(by)}</button>}
-          <button type="button" className="pill" onClick={() => setSheet({ k: "log" })}>지난 대화</button>
-        </>}>
-        {ring && <Ring me={{ name: by.name, cast: mineKey ? v.cast.find((c) => c.key === mineKey) : null }} others={others} weight={by.weight} on={cur?.who} mobile={mobile} play />}
-        <div className="play"><div className="talk">
-          {s.tag && <div className={`nowtag ${settled ? "moved" : ""}`}>{settled ? "이 자리의 일이 정해졌어요" : s.tag}</div>}
-          {err ? <div className="box"><span className="na only">{err}</span><button type="button" className="btn s" style={{ marginTop: 10 }} onClick={open}>다시 해 보기</button></div> : (
-            <button type="button" className="box" ref={boxRef} aria-label={typer.on ? "대사 끝까지 보기" : last ? "마지막 대사" : "다음"} onClick={tap}>
-              {live?.said && at === 0 && <span className="mine" style={cur ? { marginBottom: 8 } : undefined}>{live.said}</span>}
-              {(!cur || holding) && <Busy />}
-              {cur?.na && <span className={`na ${cur.sp ? "" : "only"}`}>{cur.na}</span>}
-              {cur?.sp && <><span className="nm">{beatName(cur)}</span><span className="sp">{cur.sp.slice(0, typer.n)}<span style={{ opacity: 0 }}>{cur.sp.slice(typer.n)}</span></span></>}
-              {!typer.on && !last && cur && <span className="more">{at < pages.length - 1 ? "다음" : <Busy />}</span>}
-            </button>
-          )}
-          <p className="sr" role="status">{cur ? `${cur.na || ""} ${cur.sp ? `${beatName(cur)}: ${cur.sp}` : ""}` : ""}</p>
-          <div className="ch">
-            {ready && !err && <>
-              {(settled || full) && <button type="button" className="btn p" disabled={busy} onClick={finish}>여기서 장면 끝내기</button>}
-              {!full && s.choices.map((c, i) => <button type="button" className="btn s" key={i} onClick={() => send(c)}>{c}</button>)}
-            </>}
+      <div className="fixed inset-0 font-sans overflow-hidden bg-gray-900" inert={!!sheet}>
+        <div className="absolute inset-0" style={placeDim(place, s.time) ? { filter: "brightness(.6) saturate(.75)" } : undefined}>
+          <BackgroundDisplay worldId="novel" dynamicBackgroundUrl={bg} enableKenBurns />
+        </div>
+        <StageTint perf={perf} />
+        <div className="absolute inset-0 z-0">
+          <CharacterDisplay emotion={sprite?.emotion} outfit={sprite?.outfit} defaultOutfit={sprite?.outfit} characterSlug={sprite?.characterSlug ?? null} defaultImageUrl={sprite?.defaultImageUrl}
+            portrait={mobile} stageFx stagePerf={perf} stageFoot={stageFootVariant()} />
+        </div>
+        {(ring || seal) && (
+          <div className={`nv v-play ${mobile ? "vp-m" : "vp-d"}`} style={{ background: "none", pointerEvents: "none" }}>
+            {ring ? <Ring me={{ name: by.name, cast: castOf(mineKey) }} others={others} weight={by.weight} on={cur?.who} mobile={mobile} play /> : <div className="sealbig" aria-hidden="true">{seal}</div>}
           </div>
-          <form className="inp" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-            <label className="sr" htmlFor="nv-say">직접 입력</label>
-            <input id="nv-say" maxLength={500} autoComplete="off" value={text} disabled={full} onChange={(e) => setText(e.target.value)}
-              placeholder={full ? "이 장면은 여기까지예요" : by?.weight === "EXTRA" ? "지켜보거나, 작게 움직여 보세요" : "직접 말하거나 행동을 적어 보세요"} />
-            <button type="submit" aria-label="보내기" disabled={!ready || full || !text.trim()}><Icon k="send" /></button>
-          </form>
-        </div></div>
-      </Stage>
+        )}
 
-      {sheet?.k === "log" && <Sheet onClose={() => setSheet(null)}><SheetTitle>지난 대화</SheetTitle><LogLines messages={log} meName={byName(by) || v.me.name} /><div className="foot"><button type="button" className="btn s" onClick={() => setSheet(null)}>닫기</button></div></Sheet>}
+        <StageDialogue
+          mobile={mobile}
+          storyV2Mode
+          chatMode="STORY"
+          characterName={speakerName}
+          speaker={speakerName}
+          speakerIsNpc={!speaker}
+          nameColor={people.length ? heroineHex(speaker?.key, people) : undefined}
+          scene={scene}
+          isTyping={!cur || holding}
+          awaitingFinalResult={!ended && !!cur}
+          hasNextScene={at < pages.length - 1}
+          onNextScene={() => { if (at < pages.length - 1) setPage(at + 1); }}
+          lastUserText={log.findLast((m) => m.role === "me")?.text || ""}
+          emotion={emo}
+          statChanges={changes}
+          statusLabel={bondOf(speaker?.key)?.tag || ""}
+          onOpenStatusPanel={people.length ? () => setPanel(people.some((p) => p.characterId === speaker?.key) ? speaker.key : "people") : undefined}
+          dialogueOptions={last && cur ? s.choices : []}
+          onSelectDialogueOption={send}
+          onSend={send}
+          energy={user?.energy ?? Infinity}
+          isSubscriber={!!user?.subscriptionTier}
+          turnCost={v.turnEnergy}
+          onOpenStore={() => setStore(true)}
+          maxLen={500}
+          draft={draft}
+          placeholder={by?.weight === "EXTRA" ? "지켜보거나, 작게 움직여 보세요" : "직접 말하거나 행동을 적어 보세요"}
+          sim={{ onLineDone: setTyped, waitText: "이야기를 이어 쓰고 있어요", above: settled && !full ? finishButton : null, bar: full && ready ? finishButton : null }}
+        />
+
+        <p role="status" className="sr-only">{ended || sp || na ? [na, sp && `${speakerName}: ${sp}`].filter(Boolean).join(" ") : ""}</p>
+
+        <TopBar
+          mobile={mobile}
+          backLabel="지도로"
+          onBack={() => (log.length ? setSheet({ k: "exit" }) : leave())}
+          title={s.title}
+          subtitle={[s.kind === "SIDE" ? `${s.chapter}장과 ${s.chapter + 1}장 사이` : `${s.chapter}장`, s.spot || place?.name, mine].filter(Boolean).join(" · ")}
+          whoLabel={by ? `${s.title} — 나는 ${byName(by)}` : undefined}
+          onOpenWho={by ? () => setSheet({ k: "who" }) : undefined}
+          energy={user?.energy}
+          paidEnergy={user?.paidEnergy}
+          onOpenEnergy={() => setStore(true)}
+          onOpenHistory={() => setPanel("log")}
+          onOpenMenu={() => setPanel("menu")}
+        />
+        <MenuSheet
+          open={panel === "menu"}
+          onClose={() => setPanel(null)}
+          nav={{ onRelation: people.length ? () => setPanel("people") : undefined, relationTitle: "인물 관계", relationHint: "나를 어떻게 여기는지", onHistory: () => setPanel("log") }}
+          store={{ energy: user?.energy, freeEnergy: user?.freeEnergy, paidEnergy: user?.paidEnergy, onOpen: () => setStore(true) }}
+        />
+        <HistoryPanel open={panel === "log"} onClose={() => setPanel(null)} messages={history} endRef={logEnd} accentOf={(m) => heroineHex(m.who, people)} />
+        <HeroinePanel open={panel === "people"} onClose={() => setPanel(null)} heroines={people} currentSpeakerCharacterId={speaker?.key ?? null} onSelect={(h) => setPanel(h.characterId)} />
+        <RelationPanel open={isPerson} onClose={() => setPanel(null)} loadSecretStatus={false} characterId={rel?.characterId} characterName={rel?.name} avatarUrl={rel?.profileImageUrl}
+          stats={rel?.stats} relationTag={rel?.dynamicRelationTag || ""} before={before} emotion={rel?.characterId === speaker?.key ? emo : "neutral"} />
+      </div>
+
       {sheet?.k === "who" && <WhoSheet by={by} side={s.kind === "SIDE"} ask={ep ? () => novelApi.hint(id, { episodeKey: ep.key, as: by.key }) : null} onClose={() => setSheet(null)} />}
       {sheet?.k === "ending" && <Sheet><SheetTitle>장면을 정리하고 있어요<Busy /></SheetTitle><p className="lead">이 일로 무엇이 달라졌는지 살펴보는 중이에요.</p></Sheet>}
       {sheet?.k === "end" && s.result && <EndSheet v={v} s={s} full={full} busy={busy} onKeep={keep} onMore={() => setSheet(null)} onDrop={drop} />}
@@ -229,20 +327,6 @@ export default function NovelPlay() {
       <Toast toast={toast} onDone={() => setToast(null)} />
     </>
   );
-}
-
-/** 대사를 한 글자씩. id가 바뀌면 처음부터 다시 친다. */
-function useTyper(id, full) {
-  const [st, setSt] = useState({ id: null, n: 0 });
-  if (st.id !== id) setSt({ id, n: calm() ? full.length : 0 });
-  const n = st.id === id ? st.n : 0;
-  const on = n < full.length;
-  useEffect(() => {
-    if (!on) return undefined;
-    const t = setInterval(() => setSt((p) => (p.id === id ? { id, n: p.n + 1 } : p)), 24);
-    return () => clearInterval(t);
-  }, [id, on]);
-  return { n, on, finish: () => setSt({ id, n: full.length }) };
 }
 
 const TELL = { MAIN: "내 선택으로 결과가 갈려요.", SUB: "곁에서 거들어요. 크게 흔들면 결과가 바뀌어요.", EXTRA: "지켜봐요. 무엇을 해도 결과는 그대로예요." };

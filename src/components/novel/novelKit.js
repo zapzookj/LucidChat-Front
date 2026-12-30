@@ -97,6 +97,12 @@ export function spriteImg(cast, emo) {
   return path ? src(path) : "";
 }
 
+/** 무대(CharacterDisplay)가 받는 모양의 스탠딩 — 이름은 …/{슬러그}/{복장}_{표정}.png 규칙이다. 없는 표정은 평온으로 대신한다. */
+export function standing(cast, emo) {
+  const url = spriteImg(cast, emo), m = /\/([^/]+)\/([^/]+)_([a-z]+)\.\w+(\?.*)?$/i.exec(url);
+  return m && { url, characterSlug: m[1], outfit: m[2].toUpperCase(), emotion: m[3].toUpperCase(), defaultImageUrl: assetUrl(cast.img) };
+}
+
 /** 장면에서 지도로 돌아갈 때 남기는 말 { sel | done }. 방문 기록을 한 칸 되돌아가므로 주소에 실을 수 없다. */
 const BACK = "lc.novel.back.";
 export const leaveNote = (id, x) => { try { window.sessionStorage.setItem(BACK + id, JSON.stringify(x)); } catch { /* 없으면 지금 있는 곳을 보여 준다 */ } };

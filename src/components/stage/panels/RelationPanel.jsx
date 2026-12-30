@@ -10,6 +10,7 @@ import {
   bandLabel,
   narrate,
   headline,
+  dominantAxis,
   isUntouched,
   derivePulse,
   deltaSumOfStats,
@@ -27,6 +28,9 @@ import { RELATION_STEPS, relationTheme } from "./relationTheme";
  *
  * 직전 값은 패널이 스스로 기억한다(운영과 같은 방식). 캐릭터가 바뀌면 비교를 버린다 —
  * 다른 캐릭터와의 차이는 "변화"가 아니다(운영 D-32).
+ *
+ * relationTag를 넘기면(이야기) 단계 사다리와 단계 이름 대신 그 한마디로 사이를 부른다. '비밀'은 내지 않고, 아직 문장으로 말할 만큼 쌓이지 않은 마음은 숫자로만 보인다.
+ * 아버지의 신뢰가 80이어도 '연인'이 되는 단계 규칙이 이야기에는 맞지 않아서다(docs/76 13-2).
  */
 const SERIF = { fontFamily: FONT.serif };
 
@@ -120,7 +124,10 @@ export default function RelationPanel({
   side = "left",
   forceMode,
   headerExtra,
+  relationTag = null,
+  before = null, // 직전 턴의 값. 화면이 알고 있으면(이야기) 패널이 기억한 값 대신 쓴다
 }) {
+  const tale = relationTag != null;
   const theme = relationTheme(statusLevel);
   // 상점에서 시크릿 상품을 안 팔 때는 해금 문구 · 버튼을 내지 않는다(운영과 같은 판정 — 공용 스토어 구독).
   const { secretProductsEnabled } = useSecretStatus({ active: open && loadSecretStatus });
@@ -148,9 +155,10 @@ export default function RelationPanel({
     if (lastKeyRef.current) setPrevSnap({ __id: identityKey, ...JSON.parse(lastKeyRef.current) });
     lastKeyRef.current = key;
   }, [safeStats, identityKey]);
-  const prevStats = prevSnap && prevSnap.__id === identityKey ? prevSnap : null;
+  const prevStats = before || (prevSnap && prevSnap.__id === identityKey ? prevSnap : null);
 
   const untouched = isUntouched(safeStats);
+  const rows = tale ? NORMAL_AXES.filter((a) => safeStats[a.key] < 0 || safeStats[a.key] > 9) : NORMAL_AXES;
   const pulse = pulseProp || derivePulse(emotion, deltaSumOfStats(safeStats, prevStats), isSecretMode, safeStats.lust);
   const numberAxes = [...NORMAL_AXES, ...(isSecretMode ? SECRET_AXES : [])];
 
@@ -185,7 +193,7 @@ export default function RelationPanel({
         </div>
       </Overlay.Item>
 
-      <Overlay.Item className="mt-4">
+      {tale ? null : <Overlay.Item className="mt-4">
         {statusLevel === "ENEMY" ? (
           <p className="mx-1 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-st-meta font-bold text-stage-tx0" style={{ borderColor: `${theme.accent}cc`, background: `${theme.accent}26` }}>
             <i aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ background: theme.accent }} />
@@ -194,13 +202,13 @@ export default function RelationPanel({
         ) : (
           <Ladder statusLevel={statusLevel} />
         )}
-      </Overlay.Item>
+      </Overlay.Item>}
 
       <Overlay.Item className="mt-3">
         <div className="rounded-st-2 border px-3.5 py-3" style={{ borderColor: `${theme.accent}55`, background: `${theme.accent}14` }}>
-          <small className="block text-st-meta font-bold" style={{ color: theme.accent }}>지금 이 관계 · {theme.ko}</small>
+          <small className="block text-st-meta font-bold" style={{ color: theme.accent }}>지금 이 관계{tale ? "" : ` · ${theme.ko}`}</small>
           <p className="mt-1 text-[15px] leading-[1.65] text-stage-tx0" style={SERIF}>
-            {untouched ? "아직 아무것도 아니에요 — 몇 마디 나눠 봐야 알 수 있어요." : headline(statusLevel, safeStats)}
+            {tale && relationTag ? relationTag : untouched ? "아직 아무것도 아니에요 — 몇 마디 나눠 봐야 알 수 있어요." : tale ? !rows.length ? "아직 서로를 알아 가는 중이에요." : narrate(dominantAxis(safeStats).key, safeStats[dominantAxis(safeStats).key], characterName) : headline(statusLevel, safeStats)}
           </p>
         </div>
       </Overlay.Item>
@@ -212,10 +220,10 @@ export default function RelationPanel({
               <p className="py-3.5 text-st-ui leading-[1.7] text-stage-tx1">아직 읽을 게 없어요. 몇 번 더 이야기를 나누면 여기에 채워집니다.</p>
             ) : (
               <>
-                {NORMAL_AXES.map((a) => (
+                {rows.map((a) => (
                   <AxisRow key={a.key} axis={a} value={safeStats[a.key]} prevValue={prevStats?.[a.key]} name={characterName} />
                 ))}
-                <details className="group border-t border-stage-line">
+                <details key={characterId} open={!rows.length || undefined} className="group border-t border-stage-line first:border-t-0">
                   <summary className="flex items-center min-h-st-tap cursor-pointer list-none text-st-meta font-bold text-stage-tx1 [&::-webkit-details-marker]:hidden">
                     숫자로 보기
                     <ChevronRight size={15} aria-hidden="true" className="ml-1 transition-transform group-open:rotate-90" />
@@ -235,7 +243,7 @@ export default function RelationPanel({
         </Section>
       </Overlay.Item>
 
-      <Overlay.Item>
+      {tale ? null : <Overlay.Item>
         <Section icon="🔒" title="비밀">
           {isSecretMode ? (
             <div className="rounded-st-2 border border-stage-line bg-white/[0.03] px-3">
@@ -251,7 +259,7 @@ export default function RelationPanel({
             <div className={sealClass}>{sealInner}</div>
           )}
         </Section>
-      </Overlay.Item>
+      </Overlay.Item>}
 
       {characterThought ? (
         <Overlay.Item>

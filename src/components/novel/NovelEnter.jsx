@@ -92,7 +92,7 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
 
   return (
     <>
-      <Stage view="enter" bg={placeImg(place, e.time, 1920)} dim={placeDim(place, e.time)} time={e.time} sheetOpen={sheetOpen || !!who.sheet}
+      <Stage view="enter" bg={placeImg(place, e.time, 1920)} dim={placeDim(place, e.time)} sheetOpen={sheetOpen || !!who.sheet}
         top={<><button type="button" className="ib" aria-label="지도로 돌아가기" onClick={onBack}><Icon k="back" /></button><div className="head"><b>{e.title}</b><small>{e.no}장 · {m.whereOf(e)}, {TIMES[e.time]}</small></div></>}>
         {role && <Ring me={{ name: role.name, cast }} others={others} weight={w} mobile={mobile} />}
         <div className="gate">

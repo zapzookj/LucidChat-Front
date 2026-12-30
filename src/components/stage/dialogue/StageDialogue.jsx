@@ -77,13 +77,20 @@ export default function StageDialogue({
   showStoryActions = false,
   onStoryAction,
   // [스토리 시뮬레이터] ?sim=1 일 때만 채워진다(aichat docs/73 §H). null이면 이 화면은 종전과 같다.
-  //   { lead, hideActions, nameTag, userTagFor, above, composerLead, bar, onLineDone }
+  //   { lead, hideActions, nameTag, userTagFor, above, composerLead, bar, onLineDone, waitText }
   sim = null,
+  // [이야기 · docs/76 13장] 작품의 장면이 채운다. 비어 있으면 종전과 같다.
+  turnCost = null, // 한 번 보내는 데 드는 에너지
+  maxLen = MAX_LEN,
+  placeholder = null,
+  draft = null, // { text } — 보내지 못한 말을 입력칸에 되돌려 준다. 새 객체가 올 때 한 번만 넣는다
 }) {
   const { reduce } = useStageMotion();
   const [input, setInput] = useState("");
   const [tabSt, setTabSt] = useState({ key: null, tab: "line" });
   const [help, setHelp] = useState(false);
+  const [drafted, setDrafted] = useState(draft);
+  if (draft !== drafted) { setDrafted(draft); if (draft) setInput(draft.text); }
   const pulseCtl = useAnimationControls();
 
   const knownNames = useMemo(() => [characterName, nickname].filter(Boolean), [characterName, nickname]);
@@ -122,8 +129,8 @@ export default function StageDialogue({
 
   // 에너지
   const base = chatMode === "STORY" ? 2 : 1;
-  const cost = boostMode && !isSubscriber ? base * 5 : base;
-  const noEnergy = energy <= 0;
+  const cost = turnCost ?? (boostMode && !isSubscriber ? base * 5 : base);
+  const noEnergy = energy <= 0 && cost > 0;
   const lowEnergy = energy > 0 && energy < cost;
   const blocked = noEnergy || lowEnergy;
 
@@ -159,7 +166,7 @@ export default function StageDialogue({
   const advance = () => {
     if (tab !== "line" || isTyping || voicePending) return;
     if (!line.done) line.finish();
-    else if (hasNextScene || isEvent) { sfx.pageTurn(); onNextScene?.(); }
+    else if (hasNextScene || (isEvent && !sim?.waitText)) { sfx.pageTurn(); onNextScene?.(); }
   };
   const onBodyClick = (e) => {
     if (e.target.closest("button, input, select, textarea, a")) return;
@@ -274,7 +281,7 @@ export default function StageDialogue({
               </span>
             ) : null}
 
-            <motion.button
+            {onOpenStatusPanel ? <motion.button
               ref={statusToggleRef}
               type="button"
               animate={pulseCtl}
@@ -288,9 +295,9 @@ export default function StageDialogue({
               <span aria-hidden="true" className="lucid-pulse-dot w-2.5 h-2.5 rounded-full" style={{ background: pulse.color, boxShadow: `0 0 10px ${pulse.color}`, animationDuration: `${pulse.beatSec}s` }} />
               {mobile ? null : <span className="font-semibold text-stage-tx2">심박</span>}
               <span>{pulse.label}</span>
-              {statusLabel ? <span className="pl-2 border-l border-stage-line font-semibold text-stage-tx1">{statusLabel}</span> : null}
+              {statusLabel ? <span className={`pl-2 border-l border-stage-line font-semibold text-stage-tx1 truncate ${mobile ? "max-w-[9em]" : "max-w-[16em]"}`}>{statusLabel}</span> : null}
               <ChevronRight size={13} aria-hidden="true" className="opacity-60" />
-            </motion.button>
+            </motion.button> : null}
           </div>
         ) : null}
 
@@ -356,6 +363,7 @@ export default function StageDialogue({
           {showNext ? (
             <motion.button
               type="button"
+              data-stage="dialogue-next"
               onClick={(e) => { e.stopPropagation(); advance(); }}
               {...pressable(false)}
               className="absolute right-0 -bottom-1 flex items-center gap-1 min-h-st-tap pl-3 pr-2 rounded-full text-st-chip font-bold text-stage-tx1 hover:text-stage-tx0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-stage-accent"
@@ -367,8 +375,8 @@ export default function StageDialogue({
             </motion.button>
           ) : null}
 
-          {tab === "line" && !hasNextScene && !isEvent && awaitingFinalResult && line.done ? (
-            <p role="status" className="mt-2 text-st-meta text-stage-tx2">마무리하는 중이에요…</p>
+          {tab === "line" && !hasNextScene && (!isEvent || sim?.waitText) && awaitingFinalResult && line.done ? (
+            <p role="status" className={`mt-2 text-st-meta text-stage-tx2 ${isEvent ? "text-center" : ""}`}>{sim?.waitText || "마무리하는 중이에요"}…</p>
           ) : null}
         </div>
 
@@ -447,19 +455,19 @@ export default function StageDialogue({
               <input
                 type="text"
                 value={input}
-                maxLength={MAX_LEN}
-                onChange={(e) => setInput(e.target.value.slice(0, MAX_LEN))}
+                maxLength={maxLen}
+                onChange={(e) => setInput(e.target.value.slice(0, maxLen))}
                 disabled={isTyping || blocked}
                 aria-label="대화 입력"
-                placeholder={blocked ? "에너지가 모자라요" : `${characterName || "캐릭터"}에게 말 걸기`}
+                placeholder={blocked ? "에너지가 모자라요" : placeholder || `${characterName || "캐릭터"}에게 말 걸기`}
                 className={
                   "w-full h-[50px] pl-4 pr-12 rounded-st-2 border bg-lc-glass backdrop-blur-md text-[16px] text-stage-tx0 " +
                   "placeholder:text-stage-tx2 outline-none transition-colors duration-150 disabled:opacity-60 " +
-                  (input.length >= MAX_LEN ? "border-stage-danger/70 " : actionMode ? "border-stage-thought/60 italic text-[#d9c8ff] " : "border-stage-line-strong focus:border-stage-accent ")
+                  (input.length >= maxLen ? "border-stage-danger/70 " : actionMode ? "border-stage-thought/60 italic text-[#d9c8ff] " : "border-stage-line-strong focus:border-stage-accent ")
                 }
               />
               {input.length > 0 ? (
-                <span aria-hidden="true" className={`absolute right-12 bottom-0.5 text-[12px] tabular-nums ${input.length >= MAX_LEN ? "text-stage-danger" : "text-stage-tx2"}`}>{input.length}/{MAX_LEN}</span>
+                <span aria-hidden="true" className={`absolute right-12 bottom-0.5 text-[12px] tabular-nums ${input.length >= maxLen ? "text-stage-danger" : "text-stage-tx2"}`}>{input.length}/{maxLen}</span>
               ) : null}
               <button
                 type="button"

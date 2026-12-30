@@ -1,5 +1,7 @@
 import { ChevronRight, User } from "lucide-react";
 import { Overlay } from "../ui";
+import { statMeta } from "../dialogue/statMeta";
+import { NORMAL_AXES } from "../../../utils/relationNarrative";
 import { heroineHex } from "./heroineColor";
 
 /**
@@ -12,6 +14,7 @@ import { heroineHex } from "./heroineColor";
  *            호감 · 친밀 숫자 글씨 12px/40% → 12.5px, 껍데기는 공용 Overlay.
  *
  * heroines 한 명: { characterId, name, profileImageUrl, dynamicRelationTag, statAffection, statIntimacy }
+ * stats가 오면(이야기 — 아버지나 스승처럼 호감이 뜻이 없는 사이가 있다) 호감 · 친밀 대신 움직인 마음만 보인다.
  */
 export default function HeroinePanel({ open, onClose, heroines = [], currentSpeakerCharacterId = null, onSelect, side = "left", forceMode }) {
   return (
@@ -56,13 +59,19 @@ export default function HeroinePanel({ open, onClose, heroines = [], currentSpea
                 {h.dynamicRelationTag ? (
                   <span className="self-start max-w-full truncate rounded-full border border-stage-line px-2 py-0.5 text-st-meta italic" style={{ color }}>{h.dynamicRelationTag}</span>
                 ) : null}
-                <span className="flex justify-between text-st-meta text-stage-tx1 tabular-nums">
+                {h.stats ? (
+                  <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-st-meta tabular-nums">
+                    {NORMAL_AXES.filter((a) => h.stats[a.key]).map((a) => (
+                      <span key={a.key} style={{ color: statMeta(a.key).color }}>{statMeta(a.key).label} {h.stats[a.key]}</span>
+                    ))}
+                  </span>
+                ) : <><span className="flex justify-between text-st-meta text-stage-tx1 tabular-nums">
                   <span>호감 {affection}</span>
                   <span>친밀 {Number(h.statIntimacy) || 0}</span>
                 </span>
                 <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-black/40">
                   <i className="block h-full rounded-full" style={{ width: `${affection}%`, background: color }} />
-                </span>
+                </span></>}
               </span>
               <span className="flex items-center pr-2.5 text-stage-tx2 group-hover:text-stage-tx0"><ChevronRight size={18} aria-hidden="true" /></span>
             </button>

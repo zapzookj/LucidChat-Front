@@ -131,7 +131,7 @@ export default function MenuSheet({ open, onClose, nav = {}, voice, bgm, boost, 
         </Overlay.Item>
       ) : null}
 
-      <Overlay.Item>
+      {voice || bgm ? <Overlay.Item>
         <h3 className={HEAD}>소리</h3>
         <div className={CARD}>
           {voiceOn ? (
@@ -153,7 +153,7 @@ export default function MenuSheet({ open, onClose, nav = {}, voice, bgm, boost, 
             </>
           ) : null}
         </div>
-      </Overlay.Item>
+      </Overlay.Item> : null}
 
       {boost || store ? (
         <Overlay.Item>

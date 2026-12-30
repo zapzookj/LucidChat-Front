@@ -6,7 +6,7 @@ import { DOWN_COLOR, statMeta } from "./statMeta";
 /**
  * [채팅 무대 4단계] 관계 변화 칩 — 대사 이름 줄 위 오른쪽에 차례로 떴다가 사라진다.
  * 다 뜨고 나면 onSettled를 한 번 부른다(심박 알약이 한 번 튄다).
- * changes: [{ key, value }] — 0은 버린다. 같은 배열 참조가 다시 오면 다시 띄우지 않는다.
+ * changes: [{ key, value, name? }] — 0은 버린다. name은 여러 인물의 사이가 함께 움직이는 이야기에서만 온다. 같은 배열 참조가 다시 오면 다시 띄우지 않는다.
  */
 export default function GainLane({ changes, onSettled }) {
   const [chips, setChips] = useState([]);
@@ -51,6 +51,7 @@ export default function GainLane({ changes, onSettled }) {
                 }}
               >
                 <i aria-hidden="true" className="grid place-items-center w-[22px] h-[22px] rounded-full not-italic text-[12px] text-stage-ink" style={{ background: color }}>{up ? "▲" : "▼"}</i>
+                {c.name ? <span className="text-white/80 font-bold">{c.name}</span> : null}
                 <b className="text-white">{m.label}</b>
                 <em className="not-italic" style={{ color: `color-mix(in srgb, ${color} 60%, #fff)` }}>{up ? "+" : ""}{c.value}</em>
               </motion.div>

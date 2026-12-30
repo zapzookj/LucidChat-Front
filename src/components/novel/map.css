@@ -103,7 +103,7 @@ div.nm{--gold:#e6c48d;--ash:#8c93ad;position:fixed;inset:0;overflow:hidden;isola
 .nm.ph .big .hd{width:80px;height:80px;font-size:36px}
 .nm .cap{position:absolute;left:16px;right:12px;bottom:12px;text-shadow:0 1px 8px var(--lc-ink),0 0 3px var(--lc-ink);transition:opacity 200ms}
 .nm .cap b{display:block;text-wrap:balance;font-family:var(--lc-font-serif);font-weight:700;line-height:1.32}
-.nm .cap span,.nm .lab span{display:block;font-size:14px;line-height:1.4;font-weight:400;color:var(--lc-tx1)}
+.nm .cap span,.nm .lab span{display:block;font-size:14.5px;line-height:1.4;font-weight:400;color:var(--lc-tx1)}
 .nm .cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nm .A .cap{right:42%}
 .nm .A .cap b{font-size:22px}
