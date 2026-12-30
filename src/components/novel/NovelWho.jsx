@@ -37,7 +37,7 @@ export function Ring({ me, others, weight, on, mobile, play }) {
   );
 }
 
-const BLOCK = { NO_AGE: "나이를 적어 주세요", MINOR: "19세부터 들어갈 수 있어요", SAME_NAME: "등장인물과 이름이 같아요" };
+const BLOCK = { NO_AGE: "나이를 적어 주세요", SAME_NAME: "등장인물과 이름이 같아요" };
 
 /** 내 페르소나 한 줄. 나이가 비어 있으면 그 자리에서 적게 하고, 들어갈 수 없는 사람은 까닭을 보인다. */
 export function Personas({ roles, sel, onPick, onNew, onAge }) {
@@ -72,15 +72,15 @@ const useSave = (fn, onDone) => {
   };
   return { err, setErr, busy, save };
 };
-const badAge = (t) => (!/^\d+$/.test(t.trim()) ? "나이를 숫자로 적어 주세요." : +t < 19 ? "이 이야기에는 19세 이상만 들어갈 수 있어요." : "");
+const badAge = (t) => (!/^\d+$/.test(t.trim()) ? "나이를 숫자로 적어 주세요." : +t < 1 ? "나이는 1부터 적을 수 있어요." : "");
 
 export function NewPersonaSheet({ full, limit, onClose, onMade }) {
   const { err, setErr, busy, save } = useSave(novelApi.newPersona, onMade);
   const submit = (e) => {
     e.preventDefault();
-    const f = e.currentTarget.elements, name = f.name.value.trim(), young = badAge(f.age.value), personaText = f.text.value.trim();
+    const f = e.currentTarget.elements, name = f.name.value.trim(), bad = badAge(f.age.value), personaText = f.text.value.trim();
     if (!name || !personaText) { setErr("이름과 어떤 사람인지 적어 주세요."); (name ? f.text : f.name).focus(); return; }
-    if (young) { setErr(young); f.age.focus(); return; }
+    if (bad) { setErr(bad); f.age.focus(); return; }
     save({ name, age: Number(f.age.value), personaText });
   };
   if (full) {

@@ -57,7 +57,7 @@ export function BookSheet({ v, m, onClose }) {
               {c.sides.filter((s) => s.kept).map((s) => <div key={s.sceneId} className="mine">{s.by && <p className="who2"><By by={s.by} side />{shortName(m.castOf(s.who)?.name)}, 단둘이</p>}<p className="me">{s.sum}</p></div>)}
             </div>
           ))}
-          {[...left.values()].map((x) => <div className="trace me1" key={x.title}><small>{x.title}</small>{x.list.map((t, i) => <p key={i}>{t}</p>)}</div>)}
+          {[...left].map(([k, x]) => <div className="trace me1" key={k}><small>{x.title}</small>{x.list.map((t, i) => <p key={i}>{t}</p>)}</div>)}
         </>
       )}
       <Foot><button type="button" className={`btn ${v.finished ? "p" : "s"}`} onClick={onClose}>{v.finished ? "지도로 돌아가기" : "닫기"}</button></Foot>
