@@ -119,7 +119,7 @@ export function AddSheet({ v, busy, onClose, onStart }) {
       <p className="lead">한 사람과 보내는 작은 장면이에요. 큰 흐름은 바꾸지 않아요.</p>
       {undone && <p className="warn">{shortName(v.cast.find((c) => c.key === undone.who)?.name)}, 단둘이 하던 장면이 아직 끝나지 않았어요. 새로 넣으면 그 대화는 지워져요.</p>}
       {!v.original && !others && <button type="button" className="aside" onClick={() => setOthers(true)}>{v.me.name} 말고 다른 사람으로 넣기</button>}
-      {!v.original && others && <><div className="f">누구로</div>{roles ? <Personas roles={roles.roles} sel={me} onPick={setMe} onNew={mine.onNew} onAge={mine.onAge} /> : lost ? <p className="err">{lost} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p> : <p className="lead">불러오는 중<Busy /></p>}</>}
+      {!v.original && others && <><div className="f">누구로</div>{roles ? <Personas roles={roles.roles} sel={me} onPick={setMe} onNew={mine.onNew} /> : lost ? <p className="err">{lost} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p> : <p className="lead">불러오는 중<Busy /></p>}</>}
       <div className="f">누구와</div>
       <div className="whos" role="group" aria-label="누구와">
         {cast.map((c) => { const y = awayOf(c.key); return (

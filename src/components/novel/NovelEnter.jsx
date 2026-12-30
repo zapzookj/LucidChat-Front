@@ -106,7 +106,7 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
             </div>
             {err ? <p className="err">{err} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p>
               : !roles ? <p className="note">불러오는 중<Busy /></p>
-                : tab === "mine" ? <Personas roles={roles.roles} sel={ref} onPick={pick} onNew={who.onNew} onAge={who.onAge} />
+                : tab === "mine" ? <Personas roles={roles.roles} sel={ref} onPick={pick} onNew={who.onNew} />
                   : <div className="ps" role="group" aria-label="이 장면의 등장인물">{e.who.map((k) => { const c = m.castOf(k); return (
                     <button type="button" key={k} className={ref === `c:${k}` ? "on" : ""} aria-pressed={ref === `c:${k}`} onClick={() => pick(`c:${k}`)}><Face cast={c} /><b>{shortName(c?.name)}</b><small>{c?.role}</small></button>); })}</div>}
             {hero && <p className="note">이 장면에는 {v.me.name}{jo(v.me.name, "이", "가")} 나오지 않아요.</p>}

@@ -34,7 +34,6 @@ export const novelApi = {
   hint: (id, body) => d(api.post(`${B}/${id}/hint`, body)),
   // 페르소나는 이야기 밖에서도 쓰는 것이라 주소가 따로다
   newPersona: (body) => d(api.post("/personas/cards", body)),
-  fillAge: (personaId, age) => d(api.patch(`/personas/${personaId}/age`, { age })),
   startScene: (id, body) => d(api.post(`${B}/${id}/scenes`, body)),
   scene: (sid) => d(api.get(`${B}/scenes/${sid}`)),
   finish: (sid) => d(api.post(`${B}/scenes/${sid}/finish`)),

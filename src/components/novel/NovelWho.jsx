@@ -37,10 +37,10 @@ export function Ring({ me, others, weight, on, mobile, play }) {
   );
 }
 
-const BLOCK = { NO_AGE: "나이를 적어 주세요", SAME_NAME: "등장인물과 이름이 같아요" };
+const BLOCK = { SAME_NAME: "등장인물과 이름이 같아요" };
 
-/** 내 페르소나 한 줄. 나이가 비어 있으면 그 자리에서 적게 하고, 들어갈 수 없는 사람은 까닭을 보인다. */
-export function Personas({ roles, sel, onPick, onNew, onAge }) {
+/** 내 페르소나 한 줄. 들어갈 수 없는 사람은 까닭을 보인다. */
+export function Personas({ roles, sel, onPick, onNew }) {
   const list = [...roles].sort((a, b) => Number(!!a.block) - Number(!!b.block));
   const row = useRef(null);
   useEffect(() => { // 고른 사람이 줄 밖에 있으면 보이는 데로
@@ -54,7 +54,7 @@ export function Personas({ roles, sel, onPick, onNew, onAge }) {
       <button type="button" className="mk" aria-label="새 페르소나 만들기" onClick={onNew}><span className="fc"><Icon k="plus" /></span><small>새로</small></button>
       {list.map((r) => (
         <button type="button" key={r.ref} data-ref={r.ref} className={`mine ${sel === r.ref ? "on" : ""}`} aria-pressed={sel === r.ref}
-          disabled={!!r.block && r.block !== "NO_AGE"} onClick={() => (r.block ? onAge(r) : onPick(r.ref))}>
+          disabled={!!r.block} onClick={() => onPick(r.ref)}>
           <Face name={r.name} /><b>{r.name}</b><small>{BLOCK[r.block] || r.line || "아직 소개가 없어요"}</small>
         </button>
       ))}
@@ -72,7 +72,7 @@ const useSave = (fn, onDone) => {
   };
   return { err, setErr, busy, save };
 };
-const badAge = (t) => (!/^\d+$/.test(t.trim()) ? "나이를 숫자로 적어 주세요." : +t < 1 ? "나이는 1부터 적을 수 있어요." : "");
+const badAge = (t) => (t.trim() && !/^[1-9]\d*$/.test(t.trim()) ? "나이는 숫자로 적어 주세요." : "");
 
 export function NewPersonaSheet({ full, limit, onClose, onMade }) {
   const { err, setErr, busy, save } = useSave(novelApi.newPersona, onMade);
@@ -81,7 +81,7 @@ export function NewPersonaSheet({ full, limit, onClose, onMade }) {
     const f = e.currentTarget.elements, name = f.name.value.trim(), bad = badAge(f.age.value), personaText = f.text.value.trim();
     if (!name || !personaText) { setErr("이름과 어떤 사람인지 적어 주세요."); (name ? f.text : f.name).focus(); return; }
     if (bad) { setErr(bad); f.age.focus(); return; }
-    save({ name, age: Number(f.age.value), personaText });
+    save({ name, age: f.age.value.trim() ? Number(f.age.value) : null, personaText });
   };
   if (full) {
     return (
@@ -99,34 +99,12 @@ export function NewPersonaSheet({ full, limit, onClose, onMade }) {
       <form onSubmit={submit} noValidate>
         <div className="two">
           <div><label className="f" htmlFor="nv-pn">이름</label><input className="ti1" id="nv-pn" name="name" maxLength={12} autoComplete="off" /></div>
-          <div><label className="f" htmlFor="nv-pa">나이</label><input className="ti1" id="nv-pa" name="age" inputMode="numeric" maxLength={3} autoComplete="off" /></div>
+          <div><label className="f" htmlFor="nv-pa">나이 (선택)</label><input className="ti1" id="nv-pa" name="age" inputMode="numeric" maxLength={3} autoComplete="off" /></div>
         </div>
         <label className="f" htmlFor="nv-pt">어떤 사람인가요?</label>
         <textarea className="ta" id="nv-pt" name="text" maxLength={300} style={{ minHeight: 92 }} placeholder="예: 길 잃은 우편배달부. 겁이 많지만 남의 편지는 꼭 전한다." />
         <p className="err" role="alert">{err}</p>
         <div className="foot"><button type="submit" className="btn p" disabled={busy}>만들고 고르기</button><button type="button" className="btn s" onClick={onClose}>그만두기</button></div>
-      </form>
-    </Sheet>
-  );
-}
-
-export function AgeSheet({ role, onClose, onSaved }) {
-  const { err, setErr, busy, save } = useSave((age) => novelApi.fillAge(role.personaId, age), onSaved);
-  const submit = (e) => {
-    e.preventDefault();
-    const age = e.currentTarget.elements.age.value;
-    if (badAge(age)) { setErr(badAge(age)); return; }
-    save(Number(age));
-  };
-  return (
-    <Sheet onClose={onClose}>
-      <SheetTitle>{role.name}의 나이를 적어 주세요</SheetTitle>
-      <p className="lead">나이가 비어 있어서 아직 들어갈 수 없어요. 이 페르소나에 저장돼요.</p>
-      <form onSubmit={submit} noValidate>
-        <label className="f" htmlFor="nv-age">나이</label>
-        <input className="ti1" id="nv-age" name="age" inputMode="numeric" maxLength={3} autoComplete="off" style={{ maxWidth: 140 }} />
-        <p className="err" role="alert">{err}</p>
-        <div className="foot"><button type="submit" className="btn p" disabled={busy}>저장하고 고르기</button><button type="button" className="btn s" onClick={onClose}>그만두기</button></div>
       </form>
     </Sheet>
   );
