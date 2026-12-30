@@ -34,6 +34,10 @@ export const novelApi = {
   hint: (id, body) => d(api.post(`${B}/${id}/hint`, body)),
   // 페르소나는 이야기 밖에서도 쓰는 것이라 주소가 따로다
   newPersona: (body) => d(api.post("/personas/cards", body)),
+  // 내가 만든 장면. body = { after, say, size, who[], place | spot, name }
+  addMade: (id, body) => d(api.post(`${B}/${id}/made`, body)),
+  editMade: (id, key, body) => d(api.put(`${B}/${id}/made/${key}`, body)),
+  dropMade: (id, key) => d(api.delete(`${B}/${id}/made/${key}`)),
   startScene: (id, body) => d(api.post(`${B}/${id}/scenes`, body)),
   scene: (sid) => d(api.get(`${B}/scenes/${sid}`)),
   finish: (sid) => d(api.post(`${B}/scenes/${sid}/finish`)),

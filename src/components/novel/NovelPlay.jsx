@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { novelApi, novelError, novelTurn } from "../../api/novelApi";
 import { Busy, Icon, Sheet, SheetTitle, Stage, Toast } from "./NovelUi";
 import { By, Ring } from "./NovelWho";
 import { useMobile } from "./useMobile";
 import { LogLines } from "./NovelSheets";
-import { WEIGHTS, asCast, beatName, byName, byText, placeDim, placeImg, shortName, toPages, useImages } from "./novelKit";
+import { WEIGHTS, asCast, beatName, byName, byText, leaveNote, placeDim, placeImg, shortName, toPages, useImages } from "./novelKit";
 
 const LucidStore = lazy(() => import("../LucidStore"));
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -19,6 +19,7 @@ const calm = () => window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 export default function NovelPlay() {
   const { id, sid } = useParams();
   const nav = useNavigate();
+  const inside = !!useLocation().state?.in;
   const mobile = useMobile();
   const { user, refreshUser } = useAuth();
   useImages();
@@ -38,6 +39,8 @@ export default function NovelPlay() {
   const boxRef = useRef(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
+  /** 지도로 — 지도에서 들어왔으면 한 칸 되돌아간다. note = 어느 장면이었나 { sel | done } */
+  const toMap = useCallback((note) => { leaveNote(id, note); if (inside) nav(-1); else nav(`/novel/${id}`, { replace: true }); }, [id, inside, nav]);
   const say = (t) => setToast({ text: t });
   const setSheet = (x) => { if (x) setToast(null); setSheetRaw(x); };
 
@@ -97,12 +100,12 @@ export default function NovelPlay() {
       if (!alive.current || running.current) return;
       setS(sc);
       // 이미 남긴 장면은 다시 열지 않는다(브라우저 뒤로 가기)
-      if (sc.kept) nav(`/novel/${id}`, { replace: true, state: { sel: sc.kind === "SIDE" ? `s:${sc.id}` : sc.episodeKey } });
+      if (sc.kept) toMap({ sel: sc.kind === "SIDE" ? `s${sc.id}` : sc.episodeKey });
       else if (!sc.messages.length) run("", 0, 0);
     } catch (e) {
       if (alive.current) setErr(e?.response?.status === 404 ? "지워진 장면이에요." : novelError(e, "장면을 불러오지 못했어요."));
     }
-  }, [id, sid, nav, run, settle]);
+  }, [id, sid, toMap, run, settle]);
   // 읽어 온 뒤에만 상태를 바꾼다
   useEffect(() => { Promise.resolve().then(open); }, [open]);
 
@@ -115,8 +118,8 @@ export default function NovelPlay() {
   const last = ended && at >= pages.length - 1;
   const ready = last && !typer.on && !holding && !!cur;
 
-  const key = s ? (s.kind === "SIDE" ? `s:${s.id}` : s.episodeKey) : null;
-  const leave = () => nav(`/novel/${id}`, { state: { sel: key, paused: true } });
+  const key = s ? (s.kind === "SIDE" ? `s${s.id}` : s.episodeKey) : null;
+  const leave = () => toMap({ sel: key });
   const act = async (fn) => {
     if (busy) return;
     setBusy(true);
@@ -129,8 +132,8 @@ export default function NovelPlay() {
     setS((p) => ({ ...p, result: r.result }));
     setSheet({ k: "end" });
   });
-  const keep = (next) => act(async () => { await novelApi.keep(sid); if (alive.current) nav(`/novel/${id}`, { replace: true, state: { sel: key, done: key, next } }); });
-  const drop = () => act(async () => { await novelApi.drop(sid); if (alive.current) nav(`/novel/${id}`, { replace: true, state: { sel: s.kind === "SIDE" ? `g:${s.chapter}` : key } }); });
+  const keep = () => act(async () => { await novelApi.keep(sid); if (alive.current) toMap({ done: key }); });
+  const drop = () => act(async () => { await novelApi.drop(sid); if (alive.current) toMap({ sel: key }); });
 
   if (!s || !v) {
     return (
@@ -155,9 +158,8 @@ export default function NovelPlay() {
   };
   const cast = v.cast.find((c) => c.key === (cur?.who || (cur?.sp ? "" : s.who)));
   const place = v.places.find((p) => p.key === s.place);
-  const kept = s.kind === "EPISODE" ? v.chapters[s.chapter - 1]?.episodes.find((e) => e.keptId && e.keptId !== s.id) : null;
   const tap = () => { if (typer.on) typer.finish(); else if (!last && at < pages.length - 1) setPage(at + 1); };
-  const settled = s.settled && ready;
+  const settled = s.settled && ready && s.turn > 0; // 한마디도 안 한 장면은 끝낼 수 없다
   const by = s.by, mineKey = asCast(by) ? by.key.slice(2) : null;
   const ep = s.kind === "EPISODE" ? v.chapters[s.chapter - 1]?.episodes.find((e) => e.key === s.episodeKey) : null;
   // 그림이 없는 인물들은 글자 도장으로 자리를 보인다. 그림이 있으면 말하는 사람을 크게 세운다
@@ -169,7 +171,7 @@ export default function NovelPlay() {
       <Stage view="play" bg={placeImg(place, s.time, 1920)} dim={placeDim(place, s.time)} time={s.time} cast={ring ? undefined : cast} castName={!ring && cur?.sp ? cur.name : ""} emo={cur?.emo} sheetOpen={!!sheet}
         top={<>
           <button type="button" className="pill" aria-label="지도로 돌아가기" onClick={() => (log.length ? setSheet({ k: "exit" }) : leave())}><Icon k="back" />{!mobile && "지도"}</button>
-          <div className="head"><b>{s.title}</b><small>{s.kind === "SIDE" ? `${s.chapter}장과 ${s.chapter + 1}장 사이` : `${s.chapter}장`} · {place?.name}</small></div>
+          <div className="head"><b>{s.title}</b><small>{s.kind === "SIDE" ? `${s.chapter}장과 ${s.chapter + 1}장 사이` : `${s.chapter}장`} · {s.spot || place?.name}</small></div>
           {by && <button type="button" className="role" onClick={() => setSheet({ k: "who" })}>{mineKey || s.kind === "SIDE" ? byName(by) : mobile ? WEIGHTS[by.weight] : byText(by)}</button>}
           <button type="button" className="pill" onClick={() => setSheet({ k: "log" })}>지난 대화</button>
         </>}>
@@ -188,7 +190,7 @@ export default function NovelPlay() {
           <p className="sr" role="status">{cur ? `${cur.na || ""} ${cur.sp ? `${beatName(cur)}: ${cur.sp}` : ""}` : ""}</p>
           <div className="ch">
             {ready && !err && <>
-              {(s.settled || full) && <button type="button" className="btn p" disabled={busy} onClick={finish}>여기서 장면 끝내기</button>}
+              {(settled || full) && <button type="button" className="btn p" disabled={busy} onClick={finish}>여기서 장면 끝내기</button>}
               {!full && s.choices.map((c, i) => <button type="button" className="btn s" key={i} onClick={() => send(c)}>{c}</button>)}
             </>}
           </div>
@@ -204,14 +206,14 @@ export default function NovelPlay() {
       {sheet?.k === "log" && <Sheet onClose={() => setSheet(null)}><SheetTitle>지난 대화</SheetTitle><LogLines messages={log} meName={byName(by) || v.me.name} /><div className="foot"><button type="button" className="btn s" onClick={() => setSheet(null)}>닫기</button></div></Sheet>}
       {sheet?.k === "who" && <WhoSheet by={by} side={s.kind === "SIDE"} ask={ep ? () => novelApi.hint(id, { episodeKey: ep.key, as: by.key }) : null} onClose={() => setSheet(null)} />}
       {sheet?.k === "ending" && <Sheet><SheetTitle>장면을 정리하고 있어요<Busy /></SheetTitle><p className="lead">이 일로 무엇이 달라졌는지 살펴보는 중이에요.</p></Sheet>}
-      {sheet?.k === "end" && s.result && <EndSheet v={v} s={s} kept={kept} full={full} busy={busy} onKeep={keep} onMore={() => setSheet(null)} onDrop={drop} />}
+      {sheet?.k === "end" && s.result && <EndSheet v={v} s={s} full={full} busy={busy} onKeep={keep} onMore={() => setSheet(null)} onDrop={drop} />}
       {sheet?.k === "exit" && (
         <Sheet onClose={() => setSheet(null)}>
           <SheetTitle>지도로 돌아갈까요?</SheetTitle>
           <div className="opts">
             {s.turn > 0 && <button type="button" className="opt rec" disabled={busy || !ended} onClick={finish}><b>여기까지로 끝내기</b><span>지금까지의 일로 장면을 마무리해요.</span></button>}
             <button type="button" className="opt" onClick={leave}><b>잠깐 나가기</b><span>나중에 이 자리에서 이어서 할 수 있어요.</span></button>
-            <button type="button" className="opt" disabled={busy || !ended} onClick={drop}><b>{kept ? "그만두기" : "없던 일로 하기"}</b><span>{kept ? `이번 대화는 남지 않아요. ‘${kept.title}’ 기록은 그대로예요.` : "이번 대화를 지우고 나가요. 되돌릴 수 없어요."}</span></button>
+            <button type="button" className="opt" disabled={busy || !ended} onClick={drop}><b>없던 일로 하기</b><span>이번 대화를 지우고 나가요. 되돌릴 수 없어요.</span></button>
           </div>
           <div className="foot"><button type="button" className="btn g" onClick={() => setSheet(null)}>계속하기</button></div>
         </Sheet>
@@ -270,27 +272,19 @@ function WhoSheet({ by, side, ask, onClose }) {
   );
 }
 
-function EndSheet({ v, s, kept, full, busy, onKeep, onMore, onDrop }) {
+function EndSheet({ v, s, full, busy, onKeep, onMore, onDrop }) {
   const r = s.result, side = s.kind === "SIDE";
   const nameOf = (k) => shortName(v.cast.find((c) => c.key === k)?.name);
   if (s.by) {
-    const slow = r.moved || v.ripple;
-    const last = v.open >= v.total;
     return (
       <Sheet onClose={full ? undefined : onMore}>
         <SheetTitle>{s.title}</SheetTitle>
         <p className="who2"><By by={s.by} side={side} /></p>
         <p className="res">{r.sum}</p>
-        {!side && <div className="trace"><small>{r.moved ? "달라진 일" : "결과는 그대로예요"}</small>{r.moved ? `${asCast(s.by) ? "원래 이야기에서는" : "내가 없었다면"}: ${r.without}` : "큰 흐름은 원래 이야기대로 이어져요."}</div>}
+        {!side && r.moved && r.without && <div className="trace"><small>{asCast(s.by) ? "원래 이야기에서는" : "내가 없었다면"}</small>{r.without}</div>}
         {r.left && <div className="trace me1"><small>남은 것</small>{r.left}</div>}
-        {!side && !last && slow && <p className="lead">{r.moved ? "다음 장을 여기에 맞춰 다시 써요. 2분쯤 걸려요." : "앞에서 달라진 일이 이어져서 다음 장을 다시 써요. 2분쯤 걸려요."}</p>}
-        {kept && <p className="warn">남기면 앞서 마친 ‘{kept.title}’의 기록과 사람들의 기억이 바뀌어요.</p>}
         <div className="foot">
-          {side ? <button type="button" className="btn p" disabled={busy} onClick={() => onKeep(false)}>이야기에 남기기</button> : (
-            <>
-              <button type="button" className="btn p" disabled={busy} onClick={() => onKeep(true)}>{last ? "남기고 이야기 마치기" : "남기고 다음 장 열기"}</button>
-              <button type="button" className="btn s" disabled={busy} onClick={() => onKeep(false)}>남기고 지도 보기</button>
-            </>)}
+          <button type="button" className="btn p" disabled={busy} onClick={onKeep}>이야기에 남기기</button>
         </div>
         <div className="foot low">
           {!full && <button type="button" className="btn g" onClick={onMore}>조금 더 있기</button>}
@@ -304,11 +298,10 @@ function EndSheet({ v, s, kept, full, busy, onKeep, onMore, onDrop }) {
       <p className="when"><b>{side ? "내가 넣은 장면" : v.chapters[s.chapter - 1].date}</b><span>{s.title}</span></p>
       <SheetTitle className="sr">장면을 마쳤어요</SheetTitle>
       <p className="res">{r.sum}</p>
-      {!side && <div className="chg"><span>{r.moved ? `${v.original ? "원래 이야기에서는" : "내가 없었다면"}: ${r.without}` : "큰 흐름은 바뀌지 않았어요. 그래도 그 자리에 있었던 일은 남아요."}</span></div>}
+      {!side && r.moved && r.without && <div className="chg"><span>{v.original ? "원래 이야기에서는" : "내가 없었다면"}: {r.without}</span></div>}
       {r.people.length > 0 && <div className="chg">{r.people.map((p) => <span key={p.who}><b>{nameOf(p.who)}</b> {p.text}</span>)}</div>}
-      {kept && <p className="warn">남기면 ‘{kept.title}’ 기록은 지워져요.</p>}
       <div className="foot">
-        <button type="button" className="btn p" disabled={busy} onClick={() => onKeep(false)}>이야기에 남기기</button>
+        <button type="button" className="btn p" disabled={busy} onClick={onKeep}>이야기에 남기기</button>
         {!full && <button type="button" className="btn s" onClick={onMore}>조금 더 있기</button>}
       </div>
       <button type="button" className="btn g" disabled={busy} onClick={onDrop}>없던 일로 하기</button>

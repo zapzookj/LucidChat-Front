@@ -182,7 +182,7 @@ export default function NovelCreate() {
           </>}
           {step === "line" && <>
             <h2 tabIndex={-1}>{hero.name.trim() ? `${hero.name.trim()}에게` : "주인공에게"} 어떤 일이 벌어지나요?</h2>
-            <p className="lead">큰 사건 몇 개만 적어도 돼요. AI가 4부짜리 장편으로 결말까지 써 두고, 장마다 하나씩 열어 줘요.</p>
+            <p className="lead">큰 사건 몇 개만 적어도 돼요. AI가 4부짜리 장편으로 뼈대를 세우고, 내가 지나온 길에 맞춰 써 나가요.</p>
             <label className="sr" htmlFor="nv-line">스토리 라인</label>
             <textarea className="ta" id="nv-line" readOnly={!!busy} maxLength={MAX_LINE} value={line} onChange={(e) => setLine(e.target.value)} placeholder="예: 축제를 앞두고 한 사람이 사라진다. 모두가 조금씩 거짓말을 하고 있다." />
             <div className="act2">

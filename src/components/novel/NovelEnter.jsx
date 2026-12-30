@@ -89,13 +89,11 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
     ev.currentTarget.parentNode.querySelector(`[data-w="${n}"]`)?.focus();
   };
   const know = role ? knows(m, e, role, name) : "";
-  const wait = v.ripple && "앞에서 달라진 일이 이어져서, 다음 장을 여는 데 2분쯤 걸려요.";
-  const pending = m.sides.some((s) => !s.kept);
 
   return (
     <>
       <Stage view="enter" bg={placeImg(place, e.time, 1920)} dim={placeDim(place, e.time)} time={e.time} sheetOpen={sheetOpen || !!who.sheet}
-        top={<><button type="button" className="ib" aria-label="지도로 돌아가기" onClick={onBack}><Icon k="back" /></button><div className="head"><b>{e.title}</b><small>{e.no}장 · {place?.name}, {TIMES[e.time]}</small></div></>}>
+        top={<><button type="button" className="ib" aria-label="지도로 돌아가기" onClick={onBack}><Icon k="back" /></button><div className="head"><b>{e.title}</b><small>{e.no}장 · {m.whereOf(e)}, {TIMES[e.time]}</small></div></>}>
         {role && <Ring me={{ name: role.name, cast }} others={others} weight={w} mobile={mobile} />}
         <div className="gate">
           <div className="bd">
@@ -125,7 +123,6 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
                   <button type="button" role="radio" key={k} data-w={k} className={w === k ? "on" : ""} aria-checked={w === k} tabIndex={w === k ? 0 : -1} onClick={() => setW(k)} onKeyDown={turnW}><b>{WEIGHTS[k]}</b><span>{TELL[k]}</span></button>))}</div>
               </>
             ))}
-            {role && <p className="note">{wait || (!cast && w === "EXTRA" ? "다음 장이 바로 열려요." : "결과가 바뀌면 다음 장을 여는 데 2분쯤 걸려요.")}</p>}
 
             {role && !cast && (
               <>
@@ -140,7 +137,6 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
                 <p className="note" id="nv-wh">{mine ? (why.trim() ? "내가 쓴 이유예요." : "비워 두면 AI가 정해요.") : why ? "AI가 제안한 이유예요. 고쳐 써도 돼요." : "비워 두면 AI가 정해요."}</p>
               </>
             )}
-            {pending && <p className="note">새 장면을 마치면, 앞에 넣어 두고 끝내지 않은 장면은 사라져요.</p>}
             {v.turnEnergy > 0 && <p className="note">첫 장면은 그냥 열려요. 그 뒤로는 말할 때마다 에너지를 {v.turnEnergy}씩 써요.</p>}
           </div>
           <div className="ft">
@@ -155,15 +151,14 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
 
 /** 이 장면의 사람들이 이 사람을 아는가. 사람들은 페르소나마다 따로 기억하고, 엑스트라는 기억하지 못한다. */
 function knows(m, e, role, name) {
-  const past = m.eps.filter((x) => x.no < m.open && x.by);
+  const past = m.eps.filter((x) => x.state === "done" && x.by && x.key !== e.key);
   if (role.key.startsWith("c:")) {
     const k = role.key.slice(2);
     const met = past.filter((x) => x.by.key !== role.key && x.by.weight !== "EXTRA" && x.who.includes(k)).pop();
     return met ? `${name}${jo(name, "은", "는")} ${met.no}장에서 만난 ${byName(met.by)}${jo(byName(met.by), "을", "를")} 기억해요.` : "";
   }
   const mine = past.filter((x) => x.by.key === role.key);
-  const sides = m.sides.filter((s) => s.kept && s.by?.key === role.key);
-  const met = e.who.filter((k) => mine.some((x) => x.by.weight !== "EXTRA" && x.who.includes(k)) || sides.some((s) => s.who === k));
+  const met = e.who.filter((k) => mine.some((x) => x.by.weight !== "EXTRA" && x.who.includes(k)));
   const you = `${name}${jo(name, "을", "를")}`;
   if (!e.who.length) return "";
   if (!met.length) return mine.length ? `이 장면의 사람들은 아직 ${you} 몰라요.` : `이 장면의 사람들은 ${you} 처음 봐요.`;
