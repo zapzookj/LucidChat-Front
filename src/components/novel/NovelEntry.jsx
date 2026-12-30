@@ -10,7 +10,7 @@ export default function NovelEntry({ guest, onGuest }) {
     <button type="button" onClick={() => (guest ? onGuest?.() : nav("/novel"))}
       className="mt-6 flex w-full items-center gap-4 rounded-lc-2 border border-lc-line bg-lc-surface px-5 py-4 text-left text-lc-tx0 transition-colors hover:border-lc-line-strong">
       <BookOpen size={22} className="shrink-0 text-lc-accent" aria-hidden="true" />
-      <span className="min-w-0 flex-1"><b className="block text-lc-name">이야기</b><span className="mt-0.5 block text-lc-ui text-lc-tx1">소설 한 편에 원하는 사람으로 들어가요.</span></span>
+      <span className="min-w-0 flex-1"><b className="block text-lc-name">이야기</b><span className="mt-0.5 block text-lc-ui text-lc-tx1">주인공이 되어 소설 한 편을 살아 봐요.</span></span>
       <ArrowRight size={18} className="shrink-0 text-lc-tx1" aria-hidden="true" />
     </button>
   );

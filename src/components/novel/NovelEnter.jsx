@@ -15,6 +15,7 @@ const KEYS = Object.keys(WEIGHTS);
  */
 export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }) {
   const mobile = useMobile();
+  const hero = !!v.me?.hero;
   const [roles, setRoles] = useState(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("mine");
@@ -29,12 +30,13 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
   const pick = useCallback((r) => { setRef(r); if (!r.startsWith("c:")) pmRef.current = r; }, []);
   const load = useCallback(async () => {
     try {
-      const x = await novelApi.roles(v.id);
+      const all = await novelApi.roles(v.id);
+      const x = hero ? { ...all, roles: all.roles.filter((r) => r.ref !== "s") } : all; // 주인공으로는 지도에서 바로 들어간다
       setRoles(x);
       setErr("");
       return x;
     } catch (x) { setErr(novelError(x)); return null; }
-  }, [v.id]);
+  }, [v.id, hero]);
   useEffect(() => {
     head.current?.focus({ preventScroll: true });
     Promise.resolve().then(load).then((x) => {
@@ -107,6 +109,7 @@ export default function NovelEnter({ v, m, e, busy, sheetOpen, onBack, onStart }
                 : tab === "mine" ? <Personas roles={roles.roles} sel={ref} onPick={pick} onNew={who.onNew} onAge={who.onAge} />
                   : <div className="ps" role="group" aria-label="이 장면의 등장인물">{e.who.map((k) => { const c = m.castOf(k); return (
                     <button type="button" key={k} className={ref === `c:${k}` ? "on" : ""} aria-pressed={ref === `c:${k}`} onClick={() => pick(`c:${k}`)}><Face cast={c} /><b>{shortName(c?.name)}</b><small>{c?.role}</small></button>); })}</div>}
+            {hero && <p className="note">이 장면에는 {v.me.name}{jo(v.me.name, "이", "가")} 나오지 않아요.</p>}
             {know && <p className="knows">{know}</p>}
 
             {role && (cast ? (

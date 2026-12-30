@@ -20,6 +20,7 @@ async function draft(path, body) {
 
 export const novelApi = {
   worlds: () => d(api.get(`${B}/worlds`)),
+  heroes: (body) => draft("heroes", body),
   enrich: (body) => draft("enrich", body),
   pitches: (body) => draft("pitches", body),
   list: () => d(api.get(B)),

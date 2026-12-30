@@ -97,12 +97,14 @@ export function AddSheet({ v, busy, onClose, onStart }) {
   const [time, setTime] = useState("day");
   const [wish, setWish] = useState("");
   const [roles, setRoles] = useState(null);
-  const [me, setMe] = useState("");
+  const hero = !!v.me?.hero;
+  const [me, setMe] = useState(hero ? "s" : "");
+  const [others, setOthers] = useState(!hero); // 주인공이 있는 이야기에서는 다른 사람을 고를 때만 펼친다
   const [lost, setLost] = useState("");
   const load = useCallback(() => novelApi.roles(v.id).then((x) => { setRoles(x); setLost(""); setMe((p) => p || firstOf(x.roles, v.id)); return x; }).catch((x) => { setLost(novelError(x)); return null; }), [v.id]);
   useEffect(() => {
-    if (!v.original) load();
-  }, [load, v.original]);
+    if (!v.original && others) load();
+  }, [load, v.original, others]);
   const mine = usePersonas(roles || { slotUsed: 0, slotLimit: 1 }, load, setMe);
   useImages();
   useProbe(places.map((p) => placeImg(p, time, 320)));
@@ -116,7 +118,8 @@ export function AddSheet({ v, busy, onClose, onStart }) {
       <SheetTitle>{no}장과 {no + 1}장 사이에 장면 넣기</SheetTitle>
       <p className="lead">한 사람과 보내는 작은 장면이에요. 큰 흐름은 바꾸지 않아요.</p>
       {undone && <p className="warn">{shortName(v.cast.find((c) => c.key === undone.who)?.name)}, 단둘이 하던 장면이 아직 끝나지 않았어요. 새로 넣으면 그 대화는 지워져요.</p>}
-      {!v.original && <><div className="f">누구로</div>{roles ? <Personas roles={roles.roles} sel={me} onPick={setMe} onNew={mine.onNew} onAge={mine.onAge} /> : lost ? <p className="err">{lost} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p> : <p className="lead">불러오는 중<Busy /></p>}</>}
+      {!v.original && !others && <button type="button" className="aside" onClick={() => setOthers(true)}>{v.me.name} 말고 다른 사람으로 넣기</button>}
+      {!v.original && others && <><div className="f">누구로</div>{roles ? <Personas roles={roles.roles} sel={me} onPick={setMe} onNew={mine.onNew} onAge={mine.onAge} /> : lost ? <p className="err">{lost} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p> : <p className="lead">불러오는 중<Busy /></p>}</>}
       <div className="f">누구와</div>
       <div className="whos" role="group" aria-label="누구와">
         {cast.map((c) => { const y = awayOf(c.key); return (
@@ -135,7 +138,7 @@ export function AddSheet({ v, busy, onClose, onStart }) {
       </div>
       <label className="f" htmlFor="nv-wish">어떤 일이 있나요? (선택)</label>
       <textarea className="ta" id="nv-wish" maxLength={300} style={{ minHeight: 72 }} placeholder="비워 두면 AI가 정해요." value={wish} onChange={(e) => setWish(e.target.value)} />
-      <Foot><button type="button" className="btn p" disabled={busy || !who || !place || (!v.original && !me)} onClick={() => { if (me) saveWho(v.id, { ...readWho(v.id), ref: me }); onStart({ who, place, time, wish: wish.trim(), as: me || undefined }); }}>넣고 시작하기</button><button type="button" className="btn g" onClick={onClose}>그만두기</button></Foot>
+      <Foot><button type="button" className="btn p" disabled={busy || !who || !place || (!v.original && !me)} onClick={() => { if (me && !hero) saveWho(v.id, { ...readWho(v.id), ref: me }); onStart({ who, place, time, wish: wish.trim(), as: me || undefined }); }}>넣고 시작하기</button><button type="button" className="btn g" onClick={onClose}>그만두기</button></Foot>
     </Sheet>
   );
 }

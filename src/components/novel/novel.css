@@ -451,3 +451,12 @@
 .nv.vp-d .gate{left:16px;right:16px;width:auto;top:312px;bottom:12px}
 .nv.vp-d .gaze{bottom:0}
 }
+
+.nv .pp p.tie{margin-top:2px;opacity:.85}
+/* 주인공 정하기 */
+.nv .or.first{margin:18px 0 0;padding-top:16px}
+.nv .heroes .opt span+span{color:var(--lc-tx0)}
+.nv .write .ps{margin-top:0}
+/* 곁가지 — 다른 사람으로 들어가기. 눈에 덜 띄게 두되 누를 자리는 44px */
+.nv .aside{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-size:13.5px;color:var(--lc-tx1);text-decoration:underline;text-underline-offset:3px}
+.nv .aside:hover{color:var(--lc-tx0)}

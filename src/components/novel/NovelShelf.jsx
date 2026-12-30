@@ -25,7 +25,7 @@ export default function NovelShelf() {
       <Stage view="write" sheetOpen={!!del} top={<><button type="button" className="ib" aria-label="로비로 나가기" onClick={() => nav("/story")}><Icon k="back" /></button><div className="head"><b>이야기</b></div></>}>
         <div className="write"><div className="in wide">
           <h2>내 이야기</h2>
-          <p className="lead">한 편의 이야기가 끝까지 쓰여 있어요. 장마다 하나씩 열고, 마음에 걸리는 장면에 들어가 보세요. 누구로, 얼마나 나설지는 들어갈 때마다 골라요.</p>
+          <p className="lead">한 편의 이야기가 끝까지 쓰여 있어요. 장마다 하나씩 열고, 마음에 걸리는 장면에 들어가 보세요.</p>
           {err && <p className="err">{err} <button type="button" className="btn g" onClick={load}>다시 불러오기</button></p>}
           {!list && !err && <p className="lead">불러오는 중<Busy /></p>}
           {list && (

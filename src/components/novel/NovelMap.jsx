@@ -137,12 +137,13 @@ export default function NovelMap() {
   const play = (sid) => nav(`/novel/${id}/scene/${sid}`);
   const startEpisode = (key, door) => act(async () => play((await novelApi.startScene(id, { episodeKey: key, door })).id));
   const startAs = (body) => act(async () => nav(`/novel/${id}/scene/${(await novelApi.startScene(id, body)).id}`, { replace: true }));
-  /** 누구로 들어갈지 고르러 간다. */
-  const go = (e) => {
+  /** 주인공으로 바로 들어간다. 다른 사람으로 들어가겠다고 했거나(who) 주인공이 정해지지 않은 이야기면 누구로 들어갈지 고르러 간다. */
+  const go = (e, who) => {
     if (v.original) return setSheet({ k: "doors", e });
     setSheet(null);
     setToast(null);
     setSel(e.key);
+    if (v.me?.hero && !who) return startEpisode(e.key);
     return nav(loc.pathname, { state: { gate: e.key } });
   };
   const startSide = (body) => act(async () => play((await novelApi.startScene(id, body)).id));
@@ -155,11 +156,11 @@ export default function NovelMap() {
     setFx({ unveil: no });
     say(copy ? "지금까지의 이야기를 목록에 보관했어요." : `${no}장부터 다시 시작해요.`);
   });
-  const enter = (e) => {
+  const enter = (e, who) => {
     if (e.playingId) return play(e.playingId);
     const kept = m.kept(m.open), other = m.playing(m.open);
-    if (kept && kept.key !== e.key) return setSheet({ k: "move", e, kept, other });
-    return other ? setSheet({ k: "switch", e, other }) : go(e);
+    if (kept && kept.key !== e.key) return setSheet({ k: "move", e, kept, other, who });
+    return other ? setSheet({ k: "switch", e, other, who }) : go(e, who);
   };
 
   const back = <button type="button" className="ib" aria-label="이야기 목록으로 나가기" onClick={() => nav("/novel")}><Icon k="back" /></button>;
@@ -234,21 +235,22 @@ export default function NovelMap() {
           <SheetTitle>‘{sheet.e.title}’{jo(sheet.e.title, "으로", "로", true)} 바꿀까요?</SheetTitle>
           <p className="lead">한 장에서는 한 장면에만 들어갈 수 있어요. 새로 마치면 <b style={{ color: "var(--lc-tx0)" }}>‘{sheet.kept.title}’의 기록{v.original ? "은" : "과 사람들의 기억은"} 지워지고</b>, 그 일은 원래 이야기대로 흘러가요. 마치기 전에는 그대로 있어요.{sheet.other && sheet.other.key !== sheet.e.key && ` ‘${sheet.other.title}’에서 하던 장면도 지워져요.`}</p>
           <div className="chg"><span><b>지워질 기록</b><br />{sheet.kept.sum}</span></div>
-          <Foot><button type="button" className="btn p" onClick={() => go(sheet.e)}>바꾸기</button><button type="button" className="btn g" onClick={() => setSheet(null)}>그대로 두기</button></Foot>
+          <Foot><button type="button" className="btn p" disabled={busy} onClick={() => go(sheet.e, sheet.who)}>바꾸기</button><button type="button" className="btn g" onClick={() => setSheet(null)}>그대로 두기</button></Foot>
         </Sheet>
       )}
       {sheet?.k === "switch" && (
         <Sheet onClose={() => setSheet(null)}>
           <SheetTitle>하던 장면을 두고 바꿀까요?</SheetTitle>
           <p className="lead">‘{sheet.other.title}’에서 하던 장면이 아직 끝나지 않았어요. 다른 장면에 들어가면 그 대화는 지워져요.</p>
-          <Foot><button type="button" className="btn p" onClick={() => play(sheet.other.playingId)}>하던 장면 이어서 하기</button><button type="button" className="btn s" onClick={() => go(sheet.e)}>지우고 바꾸기</button><button type="button" className="btn g" onClick={() => setSheet(null)}>그만두기</button></Foot>
+          <Foot><button type="button" className="btn p" onClick={() => play(sheet.other.playingId)}>하던 장면 이어서 하기</button><button type="button" className="btn s" disabled={busy} onClick={() => go(sheet.e, sheet.who)}>지우고 바꾸기</button><button type="button" className="btn g" onClick={() => setSheet(null)}>그만두기</button></Foot>
         </Sheet>
       )}
       {sheet?.k === "edit" && (
         <Sheet onClose={() => setSheet(null)}>
           <SheetTitle>이 기록을 어떻게 할까요?</SheetTitle>
           <div className="opts">
-            <button type="button" className="opt" onClick={() => { const other = m.playing(m.open); if (sheet.e.playingId) play(sheet.e.playingId); else if (other) setSheet({ k: "switch", e: sheet.e, other }); else go(sheet.e); }}><b>{sheet.e.playingId ? "다시 하던 장면 이어서 하기" : "다시 들어가기"}</b><span>새로 마치면 지금 기록{v.original ? "이" : "과 사람들의 기억이"} 바뀌어요. 마치기 전에는 그대로 있어요.</span></button>
+            <button type="button" className="opt" onClick={() => { const other = m.playing(m.open); if (sheet.e.playingId) play(sheet.e.playingId); else if (other) setSheet({ k: "switch", e: sheet.e, other }); else go(sheet.e); }}><b>{sheet.e.playingId ? "다시 하던 장면 이어서 하기" : v.me?.hero ? `${v.me.name}${jo(v.me.name, "으로", "로", true)} 다시 들어가기` : "다시 들어가기"}</b><span>새로 마치면 지금 기록{v.original ? "이" : "과 사람들의 기억이"} 바뀌어요. 마치기 전에는 그대로 있어요.</span></button>
+            {v.me?.hero && !sheet.e.playingId && <button type="button" className="opt" onClick={() => { const other = m.playing(m.open); if (other) setSheet({ k: "switch", e: sheet.e, other, who: true }); else go(sheet.e, true); }}><b>다른 사람으로 다시 들어가기</b><span>내 다른 페르소나나 이 장면의 등장인물로 들어가요.</span></button>}
             <button type="button" className="opt" disabled={busy} onClick={() => drop(sheet.e.keptId, sheet.e.key)}><b>기록 지우기</b><span>이 장의 장면에 아직 들어가지 않은 때로 돌아가요. 되돌릴 수 없어요.</span></button>
           </div>
           <Foot><button type="button" className="btn g" onClick={() => setSheet(null)}>그만두기</button></Foot>
@@ -318,7 +320,7 @@ function Top({ v, m, back, onPeople, onBook }) {
   return (
     <>
       {back}
-      <div className="head"><b>{v.title}</b><small>{v.finished ? "완결" : `${m.open}장 읽는 중`}{v.original && ` · 나는 ${v.me?.name}`}</small></div>
+      <div className="head"><b>{v.title}</b><small>{v.finished ? "완결" : `${m.open}장 읽는 중`}{(v.original || v.me?.hero) && ` · 나는 ${v.me?.name}`}</small></div>
       <button type="button" className="pill onlym" onClick={onPeople}>{!mobile && <Icon k="people" />}인물</button>
       <button type="button" className="pill" onClick={onBook}>{mobile ? "줄거리" : <><Icon k="book" />지금까지의 이야기</>}</button>
     </>
@@ -334,7 +336,7 @@ function People({ m, k, title }) {
         return (
           <div className="pp" key={p.who}>
             <Face cast={c} />
-            <div><b>{shortName(c?.name)}</b>{p.changed && <span className="ch">내가 바꿈</span>}<p>{p.text}</p></div>
+            <div><b>{shortName(c?.name)}</b>{p.changed && <span className="ch">내가 바꿈</span>}<p>{p.text}</p>{c?.tie && <p className="tie">처음의 사이: {c.tie}</p>}</div>
           </div>
         );
       })}
@@ -540,6 +542,11 @@ function Panel({ m, k, busy, onEnter, onNext, onAdd, onLog, onEdit, onRewind, on
           <button type="button" className={`btn ${kept ? "s" : "p"}`} disabled={busy} onClick={() => onEnter(e)}>{enter}</button>
           {!kept && <button type="button" className="btn g" onClick={onNext}>{end ? next : "이 장은 지나가기"}</button>}
         </div>
+        {m.v.me?.hero && !e.playingId && <>
+          {m.sides.some((s) => !s.kept) && <p className="here">새 장면을 마치면, 앞에 넣어 두고 끝내지 않은 장면은 사라져요.</p>}
+          {m.v.turnEnergy > 0 && <p className="here">첫 장면은 그냥 열려요. 그 뒤로는 말할 때마다 에너지를 {m.v.turnEnergy}씩 써요.</p>}
+          <button type="button" className="aside" disabled={busy} onClick={() => onEnter(e, true)}>다른 사람으로 들어가기</button>
+        </>}
       </>
     );
   }
