@@ -377,7 +377,7 @@ function Ready({ id, v, setV }) {
       {hold && (
         <div className="hold">
           <div className="gate" aria-hidden="true"><span className="glow" /><span className="door"><span className="arch"><span className="view" style={v.nextPlace ? { backgroundImage: `url("${placeSmall(m.placeOf(v.nextPlace), "day")}")` } : undefined} /><span className="leaf l" /><span className="leaf r" /></span></span></div>
-          <div role="status"><h2>{hold.failed ? "쓰다가 멈췄어요" : hold.what === "END" ? "결말을 쓰고 있어요" : hold.what === "PART" ? `${Math.floor(v.open / 5) + 1}부를 쓰고 있어요` : `${v.open + 1}장을 쓰고 있어요`}</h2><p style={{ marginTop: 8 }}>{hold.failed ? "지금까지의 이야기는 그대로 있어요." : "몇 분 걸려요. 나갔다 와도 돼요."}</p></div>
+          <div role="status"><h2>{hold.failed ? "쓰다가 멈췄어요" : hold.what === "END" ? "결말을 쓰고 있어요" : `${v.open + 1}장을 쓰고 있어요`}</h2><p style={{ marginTop: 8 }}>{hold.failed ? "지금까지의 이야기는 그대로 있어요." : "몇 분 걸려요. 나갔다 와도 돼요."}</p></div>
           <div className="act">{hold.failed ? <><button type="button" className="btn p" onClick={go}>다시 해 보기</button><button type="button" className="btn s" onClick={() => setHold(null)}>지도로</button></> : <button type="button" className="btn s" onClick={() => nav("/novel")}>나중에 다시 오기</button>}</div>
         </div>
       )}

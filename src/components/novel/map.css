@@ -266,9 +266,10 @@ div.nm{--gold:#e6c48d;--ash:#8c93ad;position:fixed;inset:0;overflow:hidden;isola
 .nm .full.org .cast,.nm .full.org .seal{filter:grayscale(.9) brightness(.75)}
 .nm .full.key::after{content:"";position:absolute;inset:10px;border:1.5px solid rgba(230,196,141,.6);border-radius:18px;pointer-events:none;animation:nm-in 700ms 400ms both}
 .nm .full.key .btn.p{background:linear-gradient(100deg,#e6c48d,#f5e2bd 50%,#e6c48d);color:#2c2110}
-.nm .txt{position:absolute;left:40px;bottom:44px;width:min(488px,46%);max-height:calc(100% - 124px);overflow:auto;padding:4px;scrollbar-width:thin;scrollbar-color:var(--lc-line-strong) transparent}
-.nm.ph .txt{left:14px;right:14px;bottom:16px;width:auto;max-height:calc(100% - 96px)}
-.nm.ph .long .txt{max-height:62%}
+/* 아래 여백 22px은 글이 18px 떠오르는 자리다. 없으면 떠오르는 동안만 스크롤 막대가 생겨 글이 옆으로 밀린다 */
+.nm .txt{position:absolute;left:40px;bottom:26px;width:min(488px,46%);max-height:calc(100% - 106px);overflow:auto;padding:4px 4px 22px;scrollbar-width:thin;scrollbar-color:var(--lc-line-strong) transparent}
+.nm.ph .txt{left:14px;right:14px;bottom:0;width:auto;max-height:calc(100% - 80px);padding-bottom:20px}
+.nm.ph .long .txt{max-height:calc(62% + 16px)}
 .nm .txt>*{animation:nm-rise 520ms 240ms var(--lc-ease-out) both}
 .nm .txt>*:nth-child(n+3){animation-delay:320ms}
 .nm .txt>*:nth-child(n+5){animation-delay:400ms}

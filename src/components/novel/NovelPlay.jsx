@@ -16,7 +16,7 @@ import { Button } from "../stage/ui";
 import { stageFootVariant } from "../stage/flags";
 import { Busy, Sheet, SheetTitle, Toast } from "./NovelUi";
 import { By, Ring } from "./NovelWho";
-import { WEIGHTS, asCast, beatName, byName, byText, faceImg, leaveNote, placeDim, placeImg, shortName, standing, toPages, useImages, useProbe } from "./novelKit";
+import { WEIGHTS, asCast, beatName, byName, byText, faceImg, jo, leaveNote, placeDim, placeImg, shortName, standing, toPages, useImages, useProbe } from "./novelKit";
 
 const LucidStore = lazy(() => import("../LucidStore"));
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -282,7 +282,7 @@ export default function NovelPlay() {
           onBack={() => (log.length ? setSheet({ k: "exit" }) : leave())}
           title={s.title}
           subtitle={[s.kind === "SIDE" ? `${s.chapter}장과 ${s.chapter + 1}장 사이` : `${s.chapter}장`, s.spot || place?.name, mine].filter(Boolean).join(" · ")}
-          whoLabel={by ? `${s.title} — 나는 ${byName(by)}` : undefined}
+          whoLabel={by ? `${s.title} — ${shortName(by.name)}` : undefined}
           onOpenWho={by ? () => setSheet({ k: "who" }) : undefined}
           energy={user?.energy}
           paidEnergy={user?.paidEnergy}
@@ -293,7 +293,7 @@ export default function NovelPlay() {
         <MenuSheet
           open={panel === "menu"}
           onClose={() => setPanel(null)}
-          nav={{ onRelation: people.length ? () => setPanel("people") : undefined, relationTitle: "인물 관계", relationHint: "나를 어떻게 여기는지", onHistory: () => setPanel("log") }}
+          nav={{ onRelation: people.length ? () => setPanel("people") : undefined, relationTitle: "인물 관계", relationHint: `${by ? shortName(by.name) : "나"}${by ? jo(shortName(by.name), "을", "를") : "를"} 어떻게 여기는지`, onHistory: () => setPanel("log") }}
           store={{ energy: user?.energy, freeEnergy: user?.freeEnergy, paidEnergy: user?.paidEnergy, onOpen: () => setStore(true) }}
         />
         <HistoryPanel open={panel === "log"} onClose={() => setPanel(null)} messages={history} endRef={logEnd} accentOf={(m) => heroineHex(m.who, people)} />
@@ -365,7 +365,7 @@ function EndSheet({ v, s, full, busy, onKeep, onMore, onDrop }) {
         <SheetTitle>{s.title}</SheetTitle>
         <p className="who2"><By by={s.by} side={side} /></p>
         <p className="res">{r.sum}</p>
-        {!side && r.moved && r.without && <div className="trace"><small>{asCast(s.by) ? "원래 이야기에서는" : "내가 없었다면"}</small>{r.without}</div>}
+        {!side && r.moved && r.without && <div className="trace"><small>{asCast(s.by) ? "원래 이야기에서는" : `${shortName(s.by.name)}${jo(shortName(s.by.name), "이", "가")} 없었다면`}</small>{r.without}</div>}
         {r.left && <div className="trace me1"><small>남은 것</small>{r.left}</div>}
         <div className="foot">
           <button type="button" className="btn p" disabled={busy} onClick={onKeep}>이야기에 남기기</button>

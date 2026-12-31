@@ -86,7 +86,7 @@ export default function MapScene({ v, m, L, e, org: org0, busy, inert, closing, 
         <p className="when"><b>{o ? m.placeOf(o.place)?.name || m.whereOf(e) : m.whereOf(e)}</b>{!e.mine && ` · ${TIMES[e.time] || ""}`}</p>
         <h2 id="nm-title" tabIndex={-1} ref={head}>{o ? o.title : e.title}</h2>
         {(o ? o.pre : e.pre) && <p className="pre" tabIndex={on ? 0 : undefined}>{o ? o.pre : e.pre}</p>}
-        {hasOrg && <div className="seg" role="group" aria-label="어느 쪽 이야기를 볼까요">{seg(false, "내 이야기")}{seg(true, "원래 이야기")}</div>}
+        {hasOrg && <div className="seg" role="group" aria-label="어느 쪽 이야기를 볼까요">{seg(false, "바뀐 이야기")}{seg(true, "원래 이야기")}</div>}
         {!on && <div className="res"><p>{told}</p>{!side && e.left && <p className="as">{e.left}</p>}</div>}
         {other && <p className="as">{byText(e.by)}</p>}
         <div className="who">{(o ? o.who : e.who).map((k) => <span key={k}><Head cast={m.castOf(k)} />{m.castOf(k)?.name}</span>)}</div>
